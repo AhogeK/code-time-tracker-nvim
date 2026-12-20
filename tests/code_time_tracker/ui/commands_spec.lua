@@ -213,6 +213,30 @@ describe("code_time_tracker.ui.commands", function()
     end
   end)
 
+  it("shouldShowEverySummaryLine when the window is tall enough", function()
+    local previous_lines = vim.o.lines
+    vim.o.lines = 60
+    insert_row(db, {
+      session_uuid = "row-h",
+      project_name = "alpha",
+      language = "Lua",
+      start_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 3600),
+      end_time = os.date "%Y-%m-%dT%H:%M:%S",
+    })
+    local ok, err = pcall(function()
+      local result = commands.open_summary()
+      assert.is_true(result.ok)
+      local _, lines = current_summary_buffer()
+      assert.are.equal(1, vim.fn.line "w0")
+      assert.is_true(vim.fn.line "w$" >= #lines, "last summary line is off-screen")
+    end)
+    vim.o.lines = previous_lines
+    close_summary()
+    if not ok then
+      error(err)
+    end
+  end)
+
   it("shouldRenderEmptyState when no sessions exist", function()
     vim.cmd "CodeTimeTracker"
     local _, lines = current_summary_buffer()
