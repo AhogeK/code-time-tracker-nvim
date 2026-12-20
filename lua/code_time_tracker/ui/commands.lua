@@ -357,6 +357,71 @@ local function close_window(win)
   end
 end
 
+local SUMMARY_NS = vim.api.nvim_create_namespace "code_time_tracker_summary"
+local SUMMARY_TITLES = {
+  Summary = true,
+  ["Yearly Coding Activity"] = true,
+  Languages = true,
+  Projects = true,
+  Sync = true,
+}
+
+---@param buf integer
+---@param lines string[]
+local function apply_summary_highlights(buf, lines)
+  local section = nil
+  for index, line in ipairs(lines) do
+    local row = index - 1
+    if SUMMARY_TITLES[line] then
+      section = line
+      vim.api.nvim_buf_set_extmark(buf, SUMMARY_NS, row, 0, {
+        line_hl_group = "CodeTimeTrackerTitle",
+      })
+    elseif section == "Summary" and line:match "^  %S" then
+      vim.api.nvim_buf_set_extmark(buf, SUMMARY_NS, row, 2, {
+        end_col = math.min(#line, 14),
+        hl_group = "CodeTimeTrackerLabel",
+      })
+    elseif line:match "^  Last 14 days %(max .*%):" then
+      local _, after = line:find "):  "
+      if after then
+        vim.api.nvim_buf_set_extmark(buf, SUMMARY_NS, row, after, {
+          end_col = #line,
+          hl_group = "CodeTimeTrackerSparkline",
+        })
+      end
+    elseif (section == "Languages" or section == "Projects") and not line:match "^  No " then
+      local bar_start = line:find "[█░]"
+      if bar_start then
+        local filled, empty = 0, 0
+        for _ in line:gmatch "█" do
+          filled = filled + 1
+        end
+        for _ in line:gmatch "░" do
+          empty = empty + 1
+        end
+        if filled > 0 then
+          vim.api.nvim_buf_set_extmark(buf, SUMMARY_NS, row, bar_start - 1, {
+            end_col = bar_start - 1 + 3 * filled,
+            hl_group = "CodeTimeTrackerBar",
+          })
+        end
+        if empty > 0 then
+          vim.api.nvim_buf_set_extmark(buf, SUMMARY_NS, row, bar_start - 1 + 3 * filled, {
+            end_col = bar_start - 1 + 3 * (filled + empty),
+            hl_group = "CodeTimeTrackerBarEmpty",
+          })
+        end
+      end
+    elseif section == "Sync" and line:match "^  %S" then
+      vim.api.nvim_buf_set_extmark(buf, SUMMARY_NS, row, 0, {
+        end_col = #line,
+        hl_group = "CodeTimeTrackerLabel",
+      })
+    end
+  end
+end
+
 ---@return boolean? ok
 local function open_summary_buffer()
   local content
@@ -367,13 +432,15 @@ local function open_summary_buffer()
     content = "Statistics unavailable\nThe Code Time Tracker summary could not be read: "
       .. tostring(built)
   end
+  local lines = vim.split(content, "\n", { plain = true })
 
   local buf = vim.api.nvim_create_buf(false, true)
   vim.bo[buf].buftype = "nofile"
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].swapfile = false
   vim.bo[buf].modifiable = true
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(content, "\n", { plain = true }))
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  apply_summary_highlights(buf, lines)
   vim.bo[buf].filetype = SUMMARY_FILE_TYPE
   vim.bo[buf].modified = false
   vim.bo[buf].modifiable = false

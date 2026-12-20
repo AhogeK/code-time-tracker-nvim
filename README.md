@@ -91,6 +91,30 @@ never touches the database; when the shared database is unavailable it shows `�
   binary on `PATH`.
 - `:CodeTimeTracker status` — show the plugin state as text.
 
+## Highlights and themes
+
+The summary window uses plugin highlight groups that link to canonical Neovim groups, so every
+colorscheme (tokyonight, catppuccin, gruvbox, rose-pine, kanagawa, everforest, nightfox, …)
+applies out of the box and a theme or the user can override any group:
+
+| Group | Default link | Used for |
+| --- | --- | --- |
+| `CodeTimeTrackerTitle` | `Title` | section headings |
+| `CodeTimeTrackerLabel` | `Comment` | card labels and sync details |
+| `CodeTimeTrackerBar` | `Identifier` | filled chart bar |
+| `CodeTimeTrackerBarEmpty` | `Comment` | empty chart bar |
+| `CodeTimeTrackerSparkline` | `Special` | 14-day sparkline |
+
+The plugin never hardcodes colours, declares every group with `default = true` and re-applies the
+links after every `:colorscheme`. Override a group before or after `setup()`:
+
+```lua
+vim.api.nvim_set_hl(0, "CodeTimeTrackerBar", { fg = "#89b4fa" })
+```
+
+The statusline component is plain text, so it inherits the highlight of the surrounding statusline
+expression or statusline plugin.
+
 See `:help code-time-tracker` for the full documentation.
 
 ## Development

@@ -9,7 +9,8 @@ CONTENTS                                                    *code-time-tracker*
   4. Configuration .......................... |code-time-tracker-configuration|
   5. Commands ................................ |code-time-tracker-commands|
   6. Statusline ............................ |code-time-tracker-statusline|
-  7. Family ................................. |code-time-tracker-family|
+  7. Highlights ............................ |code-time-tracker-highlights|
+  8. Family ................................. |code-time-tracker-family|
 
 ==============================================================================
 1. INTRODUCTION                                 *code-time-tracker-introduction*
@@ -163,7 +164,31 @@ it shows `Code Time Tracker: unavailable`, so an empty history is never
 confused with a broken database.
 
 ==============================================================================
-7. FAMILY                                             *code-time-tracker-family*
+7. HIGHLIGHTS                                         *code-time-tracker-highlights*
+
+The summary window uses plugin highlight groups that link to canonical
+Neovim groups, so every colorscheme applies and any group can be overridden
+by a colorscheme or by the user. The plugin never hardcodes colours and
+re-applies its default links after every `:colorscheme`.
+
+  Group                          Default link    Used for
+  CodeTimeTrackerTitle           Title           section headings
+  CodeTimeTrackerLabel           Comment         card labels and sync details
+  CodeTimeTrackerBar             Identifier      filled chart bar
+  CodeTimeTrackerBarEmpty        Comment         empty chart bar
+  CodeTimeTrackerSparkline       Special         14-day sparkline
+
+To customise a group, define it before or after `setup()`:
+
+>vim
+    vim.api.nvim_set_hl(0, "CodeTimeTrackerBar", { fg = "#89b4fa" })
+<
+
+The statusline component is plain text, so it inherits whatever highlight
+the surrounding statusline expression uses.
+
+==============================================================================
+8. FAMILY                                             *code-time-tracker-family*
 
 - JetBrains plugin ......... https://github.com/AhogeK/code-time-tracker
 - VS Code extension ........ https://github.com/AhogeK/code-time-tracker-vscode
