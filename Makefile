@@ -6,8 +6,10 @@ NVIM ?= nvim
 DEPS_DIR := .tests
 PLENARY_DIR := $(DEPS_DIR)/site/pack/deps/start/plenary.nvim
 LUA_SOURCES := $(shell find lua tests -name '*.lua' 2>/dev/null)
+VOCABULARY_SRC ?= $(firstword $(wildcard ../ctt-server/src/main/resources/language/vocabulary.json ../../../ctt-server/src/main/resources/language/vocabulary.json))
+VOCABULARY_DST := lua/code_time_tracker/storage/language/vocabulary.json
 
-.PHONY: all deps test lint fmt fmt-check gate doc clean package verify-package
+.PHONY: all deps test lint fmt fmt-check gate doc vocabulary clean package verify-package
 
 all: gate
 
@@ -49,6 +51,20 @@ fmt-check:
 ## gate: the local gate — format check, lint, tests, worktree and version rules
 gate:
 	@bash scripts/gate.sh
+
+## vocabulary: copy the server's language vocabulary byte for byte into the plugin
+vocabulary:
+	@src="$(VOCABULARY_SRC)"; \
+	if [ -z "$$src" ] || [ ! -f "$$src" ]; then \
+		echo "vocabulary: source file not found — set VOCABULARY_SRC" >&2; \
+		exit 1; \
+	fi; \
+	mkdir -p "$(dir $(VOCABULARY_DST))"; \
+	cp "$$src" "$(VOCABULARY_DST)"; \
+	size="$$(wc -c < "$(VOCABULARY_DST)" | tr -d ' ')"; \
+	sha="$$(shasum -a 256 "$(VOCABULARY_DST)" 2>/dev/null | cut -d' ' -f1 || sha256sum "$(VOCABULARY_DST)" | cut -d' ' -f1)"; \
+	echo "vocabulary: copied $$src -> $(VOCABULARY_DST)"; \
+	echo "vocabulary: $$size bytes, sha256 $$sha"
 
 ## doc: regenerate the help tags for doc/
 doc:

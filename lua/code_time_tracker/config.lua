@@ -24,6 +24,10 @@ M.idle_threshold_ms = 5 * 60 * 1000
 ---@type string
 M.database_path = default_database_path()
 
+--- Busy timeout in milliseconds for the shared database connection.
+---@type integer
+M.busy_timeout_ms = 1000
+
 --- Optional ctt-server base URL. Sync stays disabled while this is empty.
 ---@type string
 M.server_url = ""
