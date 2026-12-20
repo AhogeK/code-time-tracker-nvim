@@ -24,6 +24,18 @@ local function insert_row(db, overrides)
   return storage.sessions.insert(db, row)
 end
 
+local function today_session(overrides)
+  local date = os.date "%Y-%m-%d"
+  local base = {
+    start_time = date .. "T00:00:00",
+    end_time = date .. "T00:30:00",
+  }
+  for key, value in pairs(overrides or {}) do
+    base[key] = value
+  end
+  return base
+end
+
 local function capture_notify(callback)
   local messages = {}
   local original = vim.notify
@@ -71,7 +83,7 @@ describe("code_time_tracker.ui.commands", function()
   end)
 
   it("shouldOpenScratchBuffer when the summary command runs", function()
-    local inserted = insert_row(db)
+    local inserted = insert_row(db, today_session { session_uuid = "today-row" })
     assert.is_true(inserted.ok, inserted.err)
 
     vim.cmd "CodeTimeTracker"
@@ -82,7 +94,8 @@ describe("code_time_tracker.ui.commands", function()
     assert.is_false(vim.bo[bufnr].swapfile)
     assert.are.equal("code-time-tracker-summary", vim.bo[bufnr].filetype)
     assert.is_false(vim.bo[bufnr].modifiable)
-    assert.truthy(vim.wo.winbar:find("Code Time Tracker Summary", 1, true))
+    assert.are.equal(" Code Time Tracker Statistics ", vim.wo.winbar)
+
     local content = table.concat(lines, "\n")
     assert.truthy(content:find("Today", 1, true))
     assert.truthy(content:find("Week", 1, true))
@@ -115,15 +128,28 @@ describe("code_time_tracker.ui.commands", function()
     assert.truthy(content:find("Python", 1, true))
     assert.truthy(content:find("alpha", 1, true))
     assert.truthy(content:find("beta", 1, true))
+    assert.truthy(content:find("50%", 1, true))
+    assert.truthy(content:find("1h 0m 0s", 1, true))
+    assert.truthy(content:find("█", 1, true))
+    assert.truthy(content:find("░", 1, true))
     assert.truthy(content:find("Sync is disabled.", 1, true))
   end)
 
-  it("shouldRenderEmptyHistory when no sessions exist", function()
+  it("shouldRenderEmptyState when no sessions exist", function()
     vim.cmd "CodeTimeTracker"
     local _, lines = current_summary_buffer()
     local content = table.concat(lines, "\n")
 
-    assert.truthy(content:find("No sessions recorded yet.", 1, true))
+    assert.truthy(content:find("No coding activity recorded yet", 1, true))
+    assert.truthy(
+      content:find(
+        "Edit files in Neovim to start tracking. Statistics appear here after the first tracked session.",
+        1,
+        true
+      )
+    )
+    assert.truthy(content:find("Sync is disabled.", 1, true))
+    assert.is_nil(content:find("No sessions recorded yet.", 1, true))
   end)
 
   it("shouldRenderActionableHint when the database is unavailable", function()
@@ -132,6 +158,7 @@ describe("code_time_tracker.ui.commands", function()
     local _, lines = current_summary_buffer()
     local content = table.concat(lines, "\n")
 
+    assert.truthy(content:find("Statistics unavailable", 1, true))
     assert.truthy(content:find("The shared database is not available.", 1, true))
     assert.truthy(content:find("JetBrains", 1, true))
   end)
@@ -151,6 +178,7 @@ describe("code_time_tracker.ui.commands", function()
     assert.is_true(result.ok)
     local _, lines = current_summary_buffer()
     local content = table.concat(lines, "\n")
+    assert.truthy(content:find("Statistics unavailable", 1, true))
     assert.truthy(content:find("The shared database is busy; try again.", 1, true))
   end)
 
