@@ -3,11 +3,11 @@
 Automatic coding-time tracking and private, local analytics for Neovim — part of the
 **Code Time Tracker** family, which shares one coding history across editors.
 
-**Status:** `v0.4.0` — under development. This version contains the shared-database storage layer,
-the tracking layer that records sessions from editor activity, and the local statistics layer
-that aggregates sessions into the summary, heatmap, streak, time-of-day, week-hour, language,
-project, hourly and weekday dimensions; sync, the statusline and a published package are still
-ahead.
+**Status:** `v0.5.0` — under development. This version contains the shared-database storage layer,
+the tracking layer that records sessions from editor activity, the local statistics layer that
+aggregates sessions into the summary, heatmap, streak, time-of-day, week-hour, language, project,
+hourly and weekday dimensions, and the sync layer that pushes and pulls sessions with a
+self-hosted ctt-server; the statusline and a published package are still ahead.
 
 ## The family
 
@@ -46,6 +46,9 @@ products). Its stages are:
 - Neovim `0.10` or later (developed and verified on `0.13.0`).
 - The shared database is created and owned by the JetBrains plugin. Without it, this plugin can
   only read and report an empty history — it will not create the schema itself.
+- The system `curl` binary on `PATH` — the sync layer uses it to reach a self-hosted ctt-server;
+  it is a system tool, not a plugin dependency. Sync stays off until both a server URL and an API
+  key are configured.
 
 ## Installation
 
