@@ -185,4 +185,33 @@ describe("code_time_tracker.storage.connection", function()
   it("shouldPreferExplicitPath when opts.path is given", function()
     assert.are.equal("/tmp/explicit.db", connection.resolve_path { path = "/tmp/explicit.db" })
   end)
+
+  it("shouldDegradeWithoutRaising when the sqlite library cannot be loaded", function()
+    local ffi = require "ffi"
+    local real_load = ffi.load
+    ffi.load = function(name)
+      error("simulated missing library: " .. name)
+    end
+
+    local previous_module = package.loaded["code_time_tracker.storage.connection"]
+    package.loaded["code_time_tracker.storage.connection"] = nil
+    local ok_require, fresh = pcall(require, "code_time_tracker.storage.connection")
+    package.loaded["code_time_tracker.storage.connection"] = previous_module
+    assert.is_true(ok_require, fresh)
+
+    local fake_db = { handle = {}, path = "/tmp/unused.db" }
+    local open_ok, opened = pcall(fresh.open, { path = fixture.directory() .. "/unused.db" })
+    local query_ok, queried = pcall(fresh.query, fake_db, "SELECT 1")
+    local execute_ok, executed = pcall(fresh.execute, fake_db, "SELECT 1")
+    ffi.load = real_load
+
+    assert.is_true(open_ok, opened)
+    assert.is_true(query_ok, queried)
+    assert.is_true(execute_ok, executed)
+    for _, result in ipairs { opened, queried, executed } do
+      assert.is_false(result.ok)
+      assert.is_truthy(result.err)
+      assert.is_truthy(result.err:find("sqlite3", 1, true))
+    end
+  end)
 end)
