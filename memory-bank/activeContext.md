@@ -5,11 +5,13 @@
 
 ## Current Status
 
-- **阶段**：M0 初始化、M1 存储层、M2 采集已完成并交付 master；**M3 本地统计**是下一步。
-- **版本**：`0.3.0`（`lua/code_time_tracker/version.lua`）；未发布，无 tag / Release。
-- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1 / PR #2 均为 rebase 合并）。
+- **阶段**：M0 初始化、M1 存储层、M2 采集、M3 本地统计、M4 同步已完成并交付 master；
+  **M5 UI（状态栏 + 汇总命令 + 发布准备）**是最后一步。
+- **版本**：`0.5.0`（`lua/code_time_tracker/version.lua`）；未发布，无 tag / Release。
+- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#4 均为 rebase 合并）。
 - **验证**：`make gate` 通过（worktree guard、版本门、PCRE2 隐私扫描、`stylua --check`、`selene`、
-  headless 测试 95 项 / 11 spec 文件）。隐私扫描已修复：必须带 `--pcre2`，且扫描器报错会直接失败。
+  headless 测试 179 项 / 22 spec 文件）。隐私扫描已修复：必须带 `--pcre2`，且扫描器报错会直接失败；
+  测试在沙箱 HOME 下运行（`scripts/gate.sh`），避免用户 IDE 并发写共享库造成的假阳性。
 - **产品代码现状**：
   - `storage/`：`connection`（LuaJIT FFI → 系统 `libsqlite3`，只读/读写不 CREATE，busy timeout 1000 ms）、
     `sessions`（13 列 INSERT + 必填校验 + 重复/跳过回读）、`identity`（`app_user` → `coding_sessions` → UUIDv4）、
@@ -17,6 +19,12 @@
   - `tracking/`：`events`（4 个活动事件；`VimLeavePre` 仅清理；`FocusLost/Gained` 不算活动）、
     `session`（60 s 阈值、`end_time = last_activity + threshold`、墙钟锚点）、`init`（空闲定时器、写库闭环、
     退出 flush、busy 行不丢弃只按 tick 重试）。
+  - `stats/`：`period`（无时区墙钟轴、ISO 周一、半开区间）、`aggregate`（合并/按天切分）、
+    `language_display`（Neovim 展示映射，23 条，全部目标为词表 canonical 名）、`init`（merged 与
+    raw 两套语义的九个维度 + 与服务端对照表注释）；`tests/fixtures/` 为仓库自带 oracle。
+  - `credentials.lua` + `sync/{http,device,client,conflict,errors,time,init}.lua`：0600 密钥文件 +
+    前缀脱敏、设备身份六头、可注入 curl 传输 seam、500/批 push、游标 pull + `replayFromChangeId`、
+    冲突优先级、两种错误体解析、设备注册；同步默认关闭，`enabled()` 需同时有 server_url 与 key。
   - `uuid.lua`（唯一 UUIDv4 生成器）。
   - 配置：`idle_threshold_ms = 60000`、`idle_check_interval_ms = 5000`、`busy_timeout_ms = 1000`、
     `tracking.enabled = false`。
@@ -62,6 +70,22 @@
   - 隐私扫描用 look-around 必须加 `--pcre2`，否则 `rg` 退出 2 被吞掉导致扫描形同虚设；
   - 退出 Neovim 不 flush 会丢会话 → 必须注册 `VimLeavePre` 调 `tracking.stop()`。
 - **待办线索**：
-  - M3 统计（`stats/{period,aggregate,language_display,init}.lua` + `tests/fixtures/`）——brief 已备好；
-  - M4 同步（凭据、设备、push/pull、冲突、错误映射，HTTP 传输用系统 `curl` + 可注入 seam）；
-  - M5 UI（状态栏组件 + `:CodeTimeTracker` 汇总 + 真实 Neovim 截图验收）+ 发布准备。
+  - M5 UI（状态栏组件 + `:CodeTimeTracker` 汇总 + 真实 Neovim 14 项表面清单验收）+ 发布准备。
+
+## [2026-12-21] M3 本地统计 + M4 同步交付
+
+- **做了什么**：
+  - **M3（PR #3 → master `6edf2da`，版本 0.4.0）**：`stats/{period,aggregate,language_display,init}.lua` +
+    `tests/fixtures/{sessions,expected_stats}.json`；merged/raw 双语义、ISO 周一、四时段桶、
+    墙钟轴、仓库自带 oracle；Neovim 展示映射 23 条（目标均为词表 canonical 名）。
+  - **M4（PR #4 → master `ab703f3`，版本 0.5.0）**：`credentials.lua` + `sync/{http,device,client,conflict,errors,time,init}.lua`；
+    0600 密钥 + 前缀脱敏；curl 可注入 seam；500/批 push；游标 pull + `replayFromChangeId`；冲突优先级；
+    两种错误体；设备注册；同步默认关闭。
+  - 门禁假阳性修复：共享库 stat 比对改为测试期沙箱 HOME（用户 IDE 会并发写共享库）。
+  - 各阶段独立 reviewer CHANGES REQUESTED → 修复 → scoped re-review APPROVE；PR reviewer 复核后 rebase 合并。
+- **踩过的坑（已写入规则）**：
+  - 默认窗口把 `summary.total/month/year` 与 `streaks.max` 截断成「本周」——summary/streaks 必须加载全历史；
+  - 同步时间解析必须接受家族三种 `ISO_LOCAL_DATE_TIME` 形式，否则 push 会静默卡死；
+  - pull 必须带 `replayFromChangeId`，否则 apply 失败会永久丢页；
+  - 拉取行不得把安装 id 写进 `owner_user_id`（那是服务端账号 id）；
+  - 同步回合要先注册设备。
