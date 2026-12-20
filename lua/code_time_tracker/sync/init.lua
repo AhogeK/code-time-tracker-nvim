@@ -1,0 +1,169 @@
+--- The sync round: pull → apply → push → pull, plus the interval timer.
+---
+--- Sync is off by default: without both a server URL and a stored API key the
+--- round returns immediately and never opens a connection or makes a request.
+local M = {}
+
+local credentials = require "code_time_tracker.credentials"
+local client = require "code_time_tracker.sync.client"
+local device = require "code_time_tracker.sync.device"
+local storage = require "code_time_tracker.storage"
+local cursor = require "code_time_tracker.storage.cursor"
+
+local timer = nil
+
+--- The configured server URL from the plugin's effective configuration.
+---@return string
+local function configured_server_url()
+  local plugin = require "code_time_tracker"
+  local config = plugin and plugin.config
+  if type(config) ~= "table" or type(config.server_url) ~= "string" then
+    return ""
+  end
+  return config.server_url
+end
+
+--- Whether sync is configured: a server URL and a stored key are both present.
+---@return boolean
+function M.enabled()
+  if configured_server_url() == "" then
+    return false
+  end
+  return credentials.read() ~= nil
+end
+
+---@param result table
+---@param field string
+---@param value integer
+---@param source table
+---@return table
+local function with_count(result, field, value, source)
+  result[field] = value
+  if source then
+    result.err = source.err
+    result.code = source.code
+    result.action = source.action
+  end
+  return result
+end
+
+--- One full round: pull → apply → push → pull.
+---@param opts? { server_url?: string, api_key?: string }
+---@return { ok: boolean, pulled?: integer, pushed?: integer, err?: string, code?: string, action?: string }
+function M.sync_once(opts)
+  opts = opts or {}
+  local server_url = opts.server_url
+  if type(server_url) ~= "string" or server_url == "" then
+    server_url = configured_server_url()
+  end
+  local api_key = opts.api_key
+  if type(api_key) ~= "string" or api_key == "" then
+    api_key = credentials.read()
+  end
+  if server_url == "" or type(api_key) ~= "string" or api_key == "" then
+    return { ok = true, pulled = 0, pushed = 0 }
+  end
+
+  local opened = storage.open()
+  if not opened.ok then
+    return {
+      ok = false,
+      pulled = 0,
+      pushed = 0,
+      err = (opened.err or "could not open the shared database")
+        .. " — run sync again after it is free",
+      code = "STORAGE",
+      action = "retry",
+    }
+  end
+  local db = opened.db
+
+  local resolved = device.device_id(db)
+  if not resolved.ok then
+    storage.close(db)
+    return {
+      ok = false,
+      pulled = 0,
+      pushed = 0,
+      err = (resolved.err or "could not resolve the device id")
+        .. " — check the shared database and retry",
+      code = "STORAGE",
+      action = "retry",
+    }
+  end
+
+  local base = {
+    db = db,
+    device_id = resolved.device_id,
+    api_key = api_key,
+    server_url = server_url,
+  }
+
+  local first_pull = client.pull(base)
+  local pulled = first_pull.applied or 0
+  if not first_pull.ok then
+    storage.close(db)
+    return with_count({ ok = false }, "pulled", pulled, first_pull)
+  end
+
+  local push = client.push(base)
+  local pushed = push.pushed or 0
+  if not push.ok then
+    storage.close(db)
+    return with_count({ ok = false, pulled = pulled }, "pushed", pushed, push)
+  end
+
+  local second_pull = client.pull(base)
+  pulled = pulled + (second_pull.applied or 0)
+  if not second_pull.ok then
+    storage.close(db)
+    return with_count({ ok = false, pulled = pulled }, "pushed", pushed, second_pull)
+  end
+
+  local recorded = cursor.set_last_sync_at(db, resolved.device_id, resolved.device_id)
+  storage.close(db)
+  if not recorded.ok then
+    return {
+      ok = false,
+      pulled = pulled,
+      pushed = pushed,
+      err = (recorded.err or "could not record the last sync time")
+        .. " — the round completed; the next round will retry",
+      code = "STORAGE",
+      action = "retry",
+    }
+  end
+  return { ok = true, pulled = pulled, pushed = pushed }
+end
+
+--- Run `sync_once` on an interval.
+---@param interval_ms integer
+function M.start(interval_ms)
+  M.stop()
+  local uv = vim.uv or vim.loop
+  local handle = uv.new_timer()
+  if not handle then
+    return
+  end
+  handle:start(
+    interval_ms,
+    interval_ms,
+    vim.schedule_wrap(function()
+      M.sync_once()
+    end)
+  )
+  timer = handle
+end
+
+function M.stop()
+  if not timer then
+    return
+  end
+  timer:stop()
+  if not timer:is_closing() then
+    timer:close()
+  end
+  timer = nil
+end
+
+return M
