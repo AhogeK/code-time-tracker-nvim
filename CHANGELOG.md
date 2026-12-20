@@ -26,6 +26,9 @@ sparkline and adaptive distribution bars.
 - A 14-day activity sparkline with its explicit maximum under Yearly Coding Activity.
 - Adaptive `█`/`░` distribution bars for Languages and Projects.
 - `daily_average` in the statistics summary.
+- `CodeTimeTracker*` highlight groups linked to canonical Neovim groups with `default = true`,
+  re-applied on `ColorScheme`, and summary extmarks for headings, labels, bars and the sparkline;
+  the plugin sets no literal colours, so any colorscheme applies and any group can be overridden.
 
 ## [0.6.0] - Unreleased
 

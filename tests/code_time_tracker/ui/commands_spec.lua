@@ -153,6 +153,37 @@ describe("code_time_tracker.ui.commands", function()
     assert.truthy(content:find("Sync is disabled.", 1, true))
   end)
 
+  it("shouldHighlightSectionsBarsAndSparkline when the summary opens", function()
+    insert_row(db, {
+      session_uuid = "row-1",
+      project_name = "alpha",
+      language = "Lua",
+      start_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 3600),
+      end_time = os.date "%Y-%m-%dT%H:%M:%S",
+    })
+    insert_row(db, {
+      session_uuid = "row-2",
+      project_name = "beta",
+      language = "Python",
+      start_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 7200),
+      end_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 3600),
+    })
+    local result = commands.open_summary()
+    assert.is_true(result.ok)
+    local bufnr = vim.api.nvim_get_current_buf()
+    local counts = {}
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, -1, 0, -1, { details = true })) do
+      local details = mark[4]
+      local hl = details.hl_group or details.line_hl_group
+      counts[hl] = (counts[hl] or 0) + 1
+    end
+    assert.is_true((counts.CodeTimeTrackerTitle or 0) >= 5)
+    assert.is_true((counts.CodeTimeTrackerLabel or 0) >= 1)
+    assert.is_true((counts.CodeTimeTrackerBar or 0) >= 1)
+    assert.is_true((counts.CodeTimeTrackerBarEmpty or 0) >= 1)
+    assert.is_true((counts.CodeTimeTrackerSparkline or 0) >= 1)
+  end)
+
   it("shouldFitTheWindow when the window is narrow and a duration is long", function()
     local previous = vim.o.columns
     vim.o.columns = 60
