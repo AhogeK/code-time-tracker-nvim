@@ -7,7 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-21
+## [0.2.0] - Unreleased
+
+Adds the shared-database storage layer: SQLite access through LuaJIT's FFI with a busy timeout and
+classified lock errors, session row reads and writes in the family's schema and timestamp format,
+local user id resolution, the sync cursor and an exact mirror of the server's language vocabulary.
+The test suite runs against a temporary database, and the local gate guards the shared database
+against changes.
+
+### Added
+
+- SQLite connection, query and execute helpers that never create the shared database file.
+- Session insert, range list and unsynced-row queries with pre-insert validation.
+- Local user id resolution and the per-device sync cursor.
+- The server's language vocabulary copy and lookup, plus `make vocabulary` to refresh it.
+
+## [0.1.0] - Unreleased
 
 First commit of the repository: the project skeleton (plugin entry point, configuration defaults,
 version source, Vim help), the engineering rules (`AGENTS.md`), the AI memory (`memory-bank/`), the
@@ -17,4 +32,3 @@ No tracking, statistics, sync or UI feature is implemented yet — this version 
 point, not a usable release.
 
 [Unreleased]: https://github.com/AhogeK/code-time-tracker-nvim/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/AhogeK/code-time-tracker-nvim/releases/tag/v0.1.0
