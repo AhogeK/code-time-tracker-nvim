@@ -91,34 +91,25 @@ else
 fi
 
 # The test suite must never touch the database shared with the JetBrains plugin.
-shared_db_file() {
-	if [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* ]]; then
-		printf '%s\n' "${APPDATA:-$HOME/AppData/Roaming}/code-time-tracker/coding_data.db"
-	else
-		printf '%s\n' "$HOME/.config/code-time-tracker/coding_data.db"
-	fi
-}
-
-shared_db_state() {
-	local file="$1"
-	if [[ -f "$file" ]]; then
-		stat -f '%z %m' "$file" 2>/dev/null || stat -c '%s %Y' "$file"
-	fi
-}
-
-shared_db="$(shared_db_file)"
-shared_db_before="$(shared_db_state "$shared_db")"
+# The user's IDE may be writing to the real file concurrently, so a stat comparison
+# is not a reliable guard; instead run the suite with a sandboxed HOME so the
+# plugin's default database path cannot resolve to the real shared database, and
+# fail if the run creates a database at the sandboxed path.
+test_home="$(mktemp -d)"
+sandbox_db="$test_home/.config/code-time-tracker/coding_data.db"
 
 if [[ -d .tests/site/pack/deps/start/plenary.nvim ]]; then
-	make test || fail "make test"
+	if ! HOME="$test_home" XDG_CONFIG_HOME="$test_home/.config" XDG_DATA_HOME="$test_home/.local/share" make test; then
+		fail "make test"
+	fi
 else
 	fail "test dependencies are missing — 'make deps'"
 fi
 
-shared_db_after="$(shared_db_state "$shared_db")"
-if [[ "$shared_db_before" != "$shared_db_after" ]]; then
-	fail "shared database changed during the test run: ${shared_db}"
+if [[ -e "$sandbox_db" ]]; then
+	fail "a test created the shared database at the sandboxed path: ${sandbox_db}"
 fi
+rm -rf "$test_home"
 
 if [[ "$failures" -gt 0 ]]; then
 	echo "Gate failed with ${failures} problem(s)." >&2
