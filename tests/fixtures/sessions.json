@@ -1,0 +1,135 @@
+[
+  {
+    "session_uuid": "s01",
+    "user_id": "user-1",
+    "project_name": "alpha",
+    "language": "Markdown",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-03-29T23:00:00",
+    "end_time": "2026-03-30T01:00:00"
+  },
+  {
+    "session_uuid": "s02",
+    "user_id": "user-1",
+    "project_name": "beta",
+    "language": "markdown",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-01-31T23:30:00",
+    "end_time": "2026-02-01T00:30:00"
+  },
+  {
+    "session_uuid": "s03",
+    "user_id": "user-1",
+    "project_name": "alpha",
+    "language": "JAVA",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2025-12-31T23:00:00",
+    "end_time": "2026-01-01T01:00:00"
+  },
+  {
+    "session_uuid": "s04",
+    "user_id": "user-1",
+    "project_name": "gamma",
+    "language": "java",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-03-29T01:30:00",
+    "end_time": "2026-03-29T03:30:00"
+  },
+  {
+    "session_uuid": "s05",
+    "user_id": "user-1",
+    "project_name": "alpha",
+    "language": "Lua",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-03-10T10:00:00",
+    "end_time": "2026-03-10T11:00:00"
+  },
+  {
+    "session_uuid": "s06",
+    "user_id": "user-1",
+    "project_name": "beta",
+    "language": "Lua",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-03-10T10:30:00",
+    "end_time": "2026-03-10T11:30:00"
+  },
+  {
+    "session_uuid": "s07",
+    "user_id": "user-1",
+    "project_name": "alpha",
+    "language": "cs",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-03-11T09:00:00",
+    "end_time": "2026-03-11T09:30:00"
+  },
+  {
+    "session_uuid": "s08",
+    "user_id": "user-1",
+    "project_name": "alpha",
+    "language": "Lua",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-03-15T10:00:00",
+    "end_time": "2026-03-15T12:00:00",
+    "is_deleted": 1
+  },
+  {
+    "session_uuid": "s09",
+    "user_id": "user-1",
+    "project_name": "alpha",
+    "language": "JAVA",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-03-16T10:00:00",
+    "end_time": "2026-03-16T09:00:00"
+  },
+  {
+    "session_uuid": "s10",
+    "user_id": "user-1",
+    "project_name": "alpha",
+    "language": "Erlang",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-03-01T00:00:00",
+    "end_time": "2026-03-09T00:00:00"
+  },
+  {
+    "session_uuid": "s11",
+    "user_id": "user-1",
+    "project_name": "delta",
+    "language": "Markdown",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-03-30T17:30:00",
+    "end_time": "2026-03-30T19:30:00"
+  },
+  {
+    "session_uuid": "s12",
+    "user_id": "user-1",
+    "project_name": "beta",
+    "language": "tmux",
+    "platform": "nvim",
+    "ide_name": "Neovim",
+    "ide_version": "0.13.0",
+    "start_time": "2026-03-12T05:30:00",
+    "end_time": "2026-03-12T06:30:00"
+  }
+]

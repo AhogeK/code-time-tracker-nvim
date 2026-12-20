@@ -1,0 +1,686 @@
+{
+  "window": {
+    "start": "2025-12-29T00:00:00",
+    "end": "2026-04-01T00:00:00"
+  },
+  "summary": {
+    "total": 43200,
+    "today": 0,
+    "week": 10800,
+    "month": 32400,
+    "year": 39600
+  },
+  "heatmap": {
+    "days": [
+      {
+        "date": "2025-12-29",
+        "seconds": 0
+      },
+      {
+        "date": "2025-12-30",
+        "seconds": 0
+      },
+      {
+        "date": "2025-12-31",
+        "seconds": 3600
+      },
+      {
+        "date": "2026-01-01",
+        "seconds": 3600
+      },
+      {
+        "date": "2026-01-02",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-03",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-04",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-05",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-06",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-07",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-08",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-09",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-10",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-11",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-12",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-13",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-14",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-15",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-16",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-17",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-18",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-19",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-20",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-21",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-22",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-23",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-24",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-25",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-26",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-27",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-28",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-29",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-30",
+        "seconds": 0
+      },
+      {
+        "date": "2026-01-31",
+        "seconds": 1800
+      },
+      {
+        "date": "2026-02-01",
+        "seconds": 1800
+      },
+      {
+        "date": "2026-02-02",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-03",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-04",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-05",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-06",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-07",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-08",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-09",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-10",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-11",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-12",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-13",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-14",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-15",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-16",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-17",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-18",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-19",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-20",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-21",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-22",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-23",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-24",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-25",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-26",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-27",
+        "seconds": 0
+      },
+      {
+        "date": "2026-02-28",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-01",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-02",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-03",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-04",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-05",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-06",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-07",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-08",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-09",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-10",
+        "seconds": 5400
+      },
+      {
+        "date": "2026-03-11",
+        "seconds": 1800
+      },
+      {
+        "date": "2026-03-12",
+        "seconds": 3600
+      },
+      {
+        "date": "2026-03-13",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-14",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-15",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-16",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-17",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-18",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-19",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-20",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-21",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-22",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-23",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-24",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-25",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-26",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-27",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-28",
+        "seconds": 0
+      },
+      {
+        "date": "2026-03-29",
+        "seconds": 10800
+      },
+      {
+        "date": "2026-03-30",
+        "seconds": 10800
+      },
+      {
+        "date": "2026-03-31",
+        "seconds": 0
+      }
+    ]
+  },
+  "streaks": {
+    "current": 2,
+    "max": 3
+  },
+  "time_of_day": [
+    {
+      "bucket": "00-06",
+      "seconds": 18000
+    },
+    {
+      "bucket": "06-12",
+      "seconds": 9000
+    },
+    {
+      "bucket": "12-18",
+      "seconds": 1800
+    },
+    {
+      "bucket": "18-24",
+      "seconds": 14400
+    }
+  ],
+  "week_hour": [
+    {
+      "weekday": 1,
+      "hour": 0,
+      "seconds": 3600
+    },
+    {
+      "weekday": 1,
+      "hour": 17,
+      "seconds": 1800
+    },
+    {
+      "weekday": 1,
+      "hour": 18,
+      "seconds": 3600
+    },
+    {
+      "weekday": 1,
+      "hour": 19,
+      "seconds": 1800
+    },
+    {
+      "weekday": 2,
+      "hour": 10,
+      "seconds": 3600
+    },
+    {
+      "weekday": 2,
+      "hour": 11,
+      "seconds": 1800
+    },
+    {
+      "weekday": 3,
+      "hour": 9,
+      "seconds": 1800
+    },
+    {
+      "weekday": 3,
+      "hour": 23,
+      "seconds": 3600
+    },
+    {
+      "weekday": 4,
+      "hour": 0,
+      "seconds": 3600
+    },
+    {
+      "weekday": 4,
+      "hour": 5,
+      "seconds": 1800
+    },
+    {
+      "weekday": 4,
+      "hour": 6,
+      "seconds": 1800
+    },
+    {
+      "weekday": 6,
+      "hour": 23,
+      "seconds": 1800
+    },
+    {
+      "weekday": 7,
+      "hour": 0,
+      "seconds": 1800
+    },
+    {
+      "weekday": 7,
+      "hour": 1,
+      "seconds": 1800
+    },
+    {
+      "weekday": 7,
+      "hour": 2,
+      "seconds": 3600
+    },
+    {
+      "weekday": 7,
+      "hour": 3,
+      "seconds": 1800
+    },
+    {
+      "weekday": 7,
+      "hour": 23,
+      "seconds": 3600
+    }
+  ],
+  "languages": [
+    {
+      "name": "Markdown",
+      "seconds": 18000
+    },
+    {
+      "name": "Java",
+      "seconds": 14400
+    },
+    {
+      "name": "Lua",
+      "seconds": 7200
+    },
+    {
+      "name": "tmux",
+      "seconds": 3600
+    },
+    {
+      "name": "C#",
+      "seconds": 1800
+    }
+  ],
+  "projects": [
+    {
+      "name": "alpha",
+      "seconds": 19800
+    },
+    {
+      "name": "beta",
+      "seconds": 10800
+    },
+    {
+      "name": "delta",
+      "seconds": 7200
+    },
+    {
+      "name": "gamma",
+      "seconds": 7200
+    }
+  ],
+  "hourly": [
+    {
+      "hour": 0,
+      "average_seconds": 1000,
+      "active_days": 9
+    },
+    {
+      "hour": 1,
+      "average_seconds": 200,
+      "active_days": 9
+    },
+    {
+      "hour": 2,
+      "average_seconds": 400,
+      "active_days": 9
+    },
+    {
+      "hour": 3,
+      "average_seconds": 200,
+      "active_days": 9
+    },
+    {
+      "hour": 4,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 5,
+      "average_seconds": 200,
+      "active_days": 9
+    },
+    {
+      "hour": 6,
+      "average_seconds": 200,
+      "active_days": 9
+    },
+    {
+      "hour": 7,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 8,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 9,
+      "average_seconds": 200,
+      "active_days": 9
+    },
+    {
+      "hour": 10,
+      "average_seconds": 600,
+      "active_days": 9
+    },
+    {
+      "hour": 11,
+      "average_seconds": 200,
+      "active_days": 9
+    },
+    {
+      "hour": 12,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 13,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 14,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 15,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 16,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 17,
+      "average_seconds": 200,
+      "active_days": 9
+    },
+    {
+      "hour": 18,
+      "average_seconds": 400,
+      "active_days": 9
+    },
+    {
+      "hour": 19,
+      "average_seconds": 200,
+      "active_days": 9
+    },
+    {
+      "hour": 20,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 21,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 22,
+      "average_seconds": 0,
+      "active_days": 9
+    },
+    {
+      "hour": 23,
+      "average_seconds": 1000,
+      "active_days": 9
+    }
+  ],
+  "weekday": [
+    {
+      "name": "SUNDAY",
+      "seconds": 14400
+    },
+    {
+      "name": "WEDNESDAY",
+      "seconds": 9000
+    },
+    {
+      "name": "MONDAY",
+      "seconds": 7200
+    },
+    {
+      "name": "TUESDAY",
+      "seconds": 7200
+    },
+    {
+      "name": "SATURDAY",
+      "seconds": 3600
+    },
+    {
+      "name": "THURSDAY",
+      "seconds": 3600
+    }
+  ]
+}
