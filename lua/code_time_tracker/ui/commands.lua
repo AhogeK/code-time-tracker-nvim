@@ -391,7 +391,8 @@ local function apply_summary_highlights(buf, lines)
         })
       end
     elseif (section == "Languages" or section == "Projects") and not line:match "^  No " then
-      local bar_start = line:find "[█░]"
+      -- Plain search: a Lua character class would match UTF-8 continuation bytes.
+      local bar_start = line:find("█", 1, true) or line:find("░", 1, true)
       if bar_start then
         local filled, empty = 0, 0
         for _ in line:gmatch "█" do

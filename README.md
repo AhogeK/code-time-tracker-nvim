@@ -115,6 +115,13 @@ vim.api.nvim_set_hl(0, "CodeTimeTrackerBar", { fg = "#89b4fa" })
 The statusline component is plain text, so it inherits the highlight of the surrounding statusline
 expression or statusline plugin.
 
+Other UI plugins: the statusline component has no `%` items or escape sequences and the plugin never
+rewrites `statusline` (lualine, mini.statusline, heirline, airline, dropbar statusline); commands
+report through `vim.notify` (noice.nvim, nvim-notify, snacks notifier, fidget); the summary buffer is
+unlisted (`buflisted = false`, `buftype = nofile`) so bufferline, tabline and buffer switchers skip
+it; the summary window sets `winbar` only on itself, so a winbar plugin such as dropbar.nvim or
+barbecue may replace the title without breaking; keymaps are buffer-local (`q`, `<C-w>`).
+
 See `:help code-time-tracker` for the full documentation.
 
 ## Development

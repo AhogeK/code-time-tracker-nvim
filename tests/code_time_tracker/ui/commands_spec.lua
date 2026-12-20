@@ -92,6 +92,7 @@ describe("code_time_tracker.ui.commands", function()
     assert.are.equal("nofile", vim.bo[bufnr].buftype)
     assert.are.equal("wipe", vim.bo[bufnr].bufhidden)
     assert.is_false(vim.bo[bufnr].swapfile)
+    assert.is_false(vim.bo[bufnr].buflisted)
     assert.are.equal("code-time-tracker-summary", vim.bo[bufnr].filetype)
     assert.is_false(vim.bo[bufnr].modifiable)
     assert.are.equal(" Code Time Tracker Statistics ", vim.wo.winbar)
@@ -211,6 +212,36 @@ describe("code_time_tracker.ui.commands", function()
     if not ok then
       error(err)
     end
+  end)
+
+  it("shouldHighlightTheBarAtTheRightByte when a name has multibyte characters", function()
+    insert_row(db, {
+      session_uuid = "row-cjk",
+      project_name = "中文项目",
+      language = "Lua",
+      start_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 3600),
+      end_time = os.date "%Y-%m-%dT%H:%M:%S",
+    })
+    local result = commands.open_summary()
+    assert.is_true(result.ok)
+    local bufnr, lines = current_summary_buffer()
+    local bar_row, bar_col
+    for index, line in ipairs(lines) do
+      if line:find("中文项目", 1, true) then
+        bar_row = index - 1
+        bar_col = (line:find("█", 1, true) or line:find("░", 1, true)) - 1
+        break
+      end
+    end
+    assert.is_truthy(bar_row, "project row not found")
+    local found = false
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, -1, 0, -1, { details = true })) do
+      if mark[2] == bar_row and mark[3] == bar_col then
+        assert.are.equal("CodeTimeTrackerBar", mark[4].hl_group)
+        found = true
+      end
+    end
+    assert.is_true(found, "bar highlight does not start at the bar")
   end)
 
   it("shouldShowEverySummaryLine when the window is tall enough", function()
