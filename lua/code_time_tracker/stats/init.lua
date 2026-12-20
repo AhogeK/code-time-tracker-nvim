@@ -32,6 +32,12 @@
 ---   heatmap at `407-425`, merged streaks at `431-456`, merged summary at
 ---   `333-378`.
 ---
+--- `summary` and `streaks` mirror the server endpoints, which take no date
+--- window: when `start` is omitted they load the full live history. The
+--- windowed dimensions (heatmap, time_of_day, week_hour, languages, projects,
+--- hourly, weekday) default an omitted `start` to the start of the current
+--- week. An explicit `start` / `end` bounds the load for every dimension.
+---
 --- Every function reads through `storage.sessions.list` and returns an empty
 --- result when the database is unavailable; it never raises. Rows with
 --- `end_time <= start_time` or a span longer than 7 days (the VS Code
@@ -60,7 +66,7 @@ local WEEKDAY_NAMES = {
 
 ---@class CttStatsOptions
 ---@field db CttDb
----@field start? integer local-seconds axis; defaults to the start of the current week
+---@field start? integer local-seconds axis; defaults to the start of the current week for the windowed dimensions, no bound for summary and streaks
 ---@field end? integer exclusive local-seconds bound
 
 ---@class CttSessionInterval
@@ -80,12 +86,16 @@ end
 --- the local day containing the last second of the window (`end - 1`) when an
 --- exclusive `end` is given, and the current local day otherwise.
 ---@param opts? CttStatsOptions
----@return integer start_seconds
+---@param weekly_default boolean whether an omitted `start` defaults to the start of the current week
+---@return integer? start_seconds
 ---@return integer? end_seconds
 ---@return integer reference_day
-local function resolve_window(opts)
+local function resolve_window(opts, weekly_default)
   opts = opts or {}
-  local start_seconds = opts.start or period.start_of(current_seconds(), "week")
+  local start_seconds = opts.start
+  if start_seconds == nil and weekly_default then
+    start_seconds = period.start_of(current_seconds(), "week")
+  end
   local end_seconds = opts["end"]
   local reference_day
   if end_seconds ~= nil then
@@ -98,18 +108,19 @@ end
 
 --- Read and validate the rows in the window.
 ---@param opts? CttStatsOptions
+---@param weekly_default boolean whether an omitted `start` defaults to the start of the current week
 ---@return CttSessionInterval[] sessions
----@return integer start_seconds
+---@return integer? start_seconds
 ---@return integer? end_seconds
 ---@return integer reference_day
 ---@return boolean available
-local function load_sessions(opts)
-  local start_seconds, end_seconds, reference_day = resolve_window(opts)
+local function load_sessions(opts, weekly_default)
+  local start_seconds, end_seconds, reference_day = resolve_window(opts, weekly_default)
   if type(opts) ~= "table" or opts.db == nil then
     return {}, start_seconds, end_seconds, reference_day, false
   end
   local result = storage.sessions.list(opts.db, {
-    start = period.format(start_seconds),
+    start = start_seconds and period.format(start_seconds) or nil,
     ["end"] = end_seconds and period.format(end_seconds) or nil,
   })
   if not result or not result.ok then
@@ -123,7 +134,7 @@ local function load_sessions(opts)
     if start_time and end_time then
       local span = end_time - start_time
       if span > 0 and span <= MAX_SESSION_SPAN then
-        local clipped_start = math.max(start_time, start_seconds)
+        local clipped_start = start_seconds and math.max(start_time, start_seconds) or start_time
         local clipped_end = end_seconds and math.min(end_time, end_seconds) or end_time
         if clipped_end > clipped_start then
           sessions[#sessions + 1] = {
@@ -195,7 +206,7 @@ end
 ---@param opts CttStatsOptions
 ---@return { total: integer, today: integer, week: integer, month: integer, year: integer }
 function M.summary(opts)
-  local sessions, _, _, reference_day = load_sessions(opts)
+  local sessions, _, _, reference_day = load_sessions(opts, false)
   local intervals = intervals_of(sessions)
   local day_start = reference_day
   local week_start = period.start_of(reference_day, "week")
@@ -213,7 +224,7 @@ end
 ---@param opts CttStatsOptions
 ---@return { days: { date: string, seconds: integer }[] }
 function M.heatmap(opts)
-  local sessions, start_seconds, end_seconds, reference_day, available = load_sessions(opts)
+  local sessions, start_seconds, end_seconds, reference_day, available = load_sessions(opts, true)
   local range_end = end_seconds or (reference_day + SECONDS_PER_DAY)
   if not available or range_end <= start_seconds then
     return { days = {} }
@@ -242,7 +253,7 @@ end
 ---@param opts CttStatsOptions
 ---@return { current: integer, max: integer }
 function M.streaks(opts)
-  local sessions, _, _, reference_day = load_sessions(opts)
+  local sessions, _, _, reference_day = load_sessions(opts, false)
   local active = {}
   for _, interval in ipairs(aggregate.merge(intervals_of(sessions))) do
     for _, piece in ipairs(aggregate.split_by_day(interval)) do
@@ -281,7 +292,7 @@ end
 ---@param opts CttStatsOptions
 ---@return { bucket: string, seconds: integer }[] four buckets
 function M.time_of_day(opts)
-  local sessions = load_sessions(opts)
+  local sessions = load_sessions(opts, true)
   local totals = { 0, 0, 0, 0 }
   for _, interval in ipairs(aggregate.merge(intervals_of(sessions))) do
     local cursor = interval.start
@@ -304,7 +315,7 @@ end
 ---@param opts CttStatsOptions
 ---@return { weekday: integer, hour: integer, seconds: integer }[]
 function M.week_hour(opts)
-  local sessions = load_sessions(opts)
+  local sessions = load_sessions(opts, true)
   local cells = {}
   for _, interval in ipairs(aggregate.merge(intervals_of(sessions))) do
     local cursor = interval.start
@@ -340,7 +351,7 @@ end
 ---@param opts CttStatsOptions
 ---@return { name: string, seconds: integer }[]
 function M.languages(opts)
-  local sessions = load_sessions(opts)
+  local sessions = load_sessions(opts, true)
   return accumulate_raw(sessions, function(session)
     return language_display.normalize_display(session.language)
   end)
@@ -349,7 +360,7 @@ end
 ---@param opts CttStatsOptions
 ---@return { name: string, seconds: integer }[]
 function M.projects(opts)
-  local sessions = load_sessions(opts)
+  local sessions = load_sessions(opts, true)
   return accumulate_raw(sessions, function(session)
     return session.project_name
   end)
@@ -358,7 +369,7 @@ end
 ---@param opts CttStatsOptions
 ---@return { hour: integer, average_seconds: integer, active_days: integer }[]
 function M.hourly(opts)
-  local sessions = load_sessions(opts)
+  local sessions = load_sessions(opts, true)
   local hour_seconds = {}
   for hour = 0, 23 do
     hour_seconds[hour] = 0
@@ -398,7 +409,7 @@ end
 ---@param opts CttStatsOptions
 ---@return { name: string, seconds: integer }[]
 function M.weekday(opts)
-  local sessions = load_sessions(opts)
+  local sessions = load_sessions(opts, true)
   return accumulate_raw(sessions, function(session)
     return WEEKDAY_NAMES[period.weekday(session.start)]
   end)
