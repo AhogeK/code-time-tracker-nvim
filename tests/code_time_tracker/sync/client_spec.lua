@@ -199,6 +199,69 @@ describe("code_time_tracker.sync.client", function()
     assert.are.equal(1, #vim.json.decode(calls[2].body).sessions)
   end)
 
+  it("shouldPushJetBrainsTimestampRows when stored in fractional or minute form", function()
+    local row = make_row {
+      start_time = "2026-01-01T10:15:30.123456",
+      end_time = "2026-01-01T10:16",
+    }
+    assert.is_true(sessions.insert(db, row).ok)
+    assert.is_true(
+      connection.execute(
+        db,
+        "UPDATE coding_sessions SET last_modified = ? WHERE session_uuid = ?",
+        { "2026-01-01T10:16:30.654321", row.session_uuid }
+      ).ok
+    )
+    responses[1] = push_ok(1)
+
+    local result = client.push {
+      db = db,
+      device_id = DEVICE_ID,
+      api_key = API_KEY,
+      server_url = SERVER_URL,
+    }
+
+    assert.is_true(result.ok, result.err)
+    assert.are.equal(1, result.pushed)
+    local wire = vim.json.decode(calls[1].body).sessions[1]
+    assert.are.equal("2026-01-01T10:15:30Z", wire.startTime)
+    assert.are.equal("2026-01-01T10:16:00Z", wire.endTime)
+    assert.are.equal("2026-01-01T10:16:30Z", wire.clientModifiedAt)
+  end)
+
+  it("shouldReportSkippedRowsAndKeepPushing when a dirty timestamp is unreadable", function()
+    local bad = make_row {
+      session_uuid = "00000000-0000-4000-8000-000000000001",
+      start_time = "0000-00-00T00:00:00",
+    }
+    local good = make_row {
+      session_uuid = "11111111-1111-4111-8111-111111111111",
+    }
+    assert.is_true(sessions.insert(db, bad).ok)
+    assert.is_true(sessions.insert(db, good).ok)
+    responses[1] = push_ok(1)
+
+    local result = client.push {
+      db = db,
+      device_id = DEVICE_ID,
+      api_key = API_KEY,
+      server_url = SERVER_URL,
+    }
+
+    assert.is_false(result.ok)
+    assert.are.equal("INVALID_ROW", result.code)
+    assert.are.equal(1, result.pushed)
+    assert.are.equal(1, #result.skipped)
+    assert.are.equal(bad.session_uuid, result.skipped[1].uuid)
+    assert.is_truthy(result.err)
+    local stored = connection.query(
+      db,
+      "SELECT session_uuid, is_synced FROM coding_sessions ORDER BY session_uuid"
+    )
+    assert.are.equal(0, stored.rows[1].is_synced)
+    assert.are.equal(1, stored.rows[2].is_synced)
+  end)
+
   it("shouldRefuseToCallTheServer when server_url lacks the context path", function()
     assert.is_true(sessions.insert(db, make_row()).ok)
 
@@ -231,7 +294,9 @@ describe("code_time_tracker.sync.client", function()
     assert.are.equal(2, #calls)
     assert.are.equal(SERVER_URL .. "/api/v1/sync/pull", calls[1].url)
     assert.are.equal(7, vim.json.decode(calls[1].body).lastPulledChangeId)
+    assert.are.equal(7, vim.json.decode(calls[1].body).replayFromChangeId)
     assert.are.equal(10, vim.json.decode(calls[2].body).lastPulledChangeId)
+    assert.are.equal(10, vim.json.decode(calls[2].body).replayFromChangeId)
     assert.are.equal("Bearer " .. API_KEY, calls[1].headers["Authorization"])
 
     local read_cursor = cursor.get_pull_cursor(db, DEVICE_ID)
@@ -270,6 +335,56 @@ describe("code_time_tracker.sync.client", function()
     assert.are.equal(20, #calls)
     assert.is_not_nil(result.err)
     assert.are.equal(20, cursor.get_pull_cursor(db, DEVICE_ID).changes)
+  end)
+
+  it("shouldPreserveOwnerUserId when a pulled row is applied", function()
+    local existing_uuid = "44444444-4444-4444-8444-444444444444"
+    assert.is_true(sessions.insert(db, make_row { session_uuid = existing_uuid }).ok)
+    assert.is_true(
+      connection.execute(
+        db,
+        "UPDATE coding_sessions SET owner_user_id = ?, sync_version = 1 WHERE session_uuid = ?",
+        { "server-user-1", existing_uuid }
+      ).ok
+    )
+    local new_uuid = "55555555-5555-4555-8555-555555555555"
+    responses[1] = pull_ok({
+      remote_change {
+        changeId = 9,
+        sessionUuid = new_uuid,
+        projectName = "brand-new",
+        deleted = false,
+      },
+      remote_change {
+        changeId = 10,
+        sessionUuid = existing_uuid,
+        projectName = "renamed-remotely",
+        clientVersion = 2,
+        serverVersion = 1,
+        deleted = false,
+      },
+    }, 10, false)
+
+    local result = client.pull {
+      db = db,
+      device_id = DEVICE_ID,
+      api_key = API_KEY,
+      server_url = SERVER_URL,
+    }
+
+    assert.is_true(result.ok, result.err)
+    assert.are.equal(2, result.applied)
+    local rows = connection.query(
+      db,
+      "SELECT session_uuid, owner_user_id, project_name FROM coding_sessions"
+    ).rows
+    local by_uuid = {}
+    for _, row in ipairs(rows) do
+      by_uuid[row.session_uuid] = row
+    end
+    assert.are.equal(vim.NIL, by_uuid[new_uuid].owner_user_id)
+    assert.are.equal("server-user-1", by_uuid[existing_uuid].owner_user_id)
+    assert.are.equal("renamed-remotely", by_uuid[existing_uuid].project_name)
   end)
 
   it("shouldParseThe4xxBody when the server rejects the push", function()

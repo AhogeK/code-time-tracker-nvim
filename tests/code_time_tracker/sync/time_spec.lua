@@ -31,6 +31,12 @@ describe("code_time_tracker.sync.time", function()
     )
   end)
 
+  it("shouldAcceptFamilyStoredForms when parsing local timestamps", function()
+    assert.are.equal("2026-01-01T10:15:30Z", time.local_to_instant "2026-01-01T10:15:30.123456")
+    assert.are.equal("2026-01-01T10:15:00Z", time.local_to_instant "2026-01-01T10:15")
+    assert.are.equal("2026-01-01T10:15:30Z", time.local_to_instant "2026-01-01T10:15:30")
+  end)
+
   it("shouldConvertInstantToLocalWallClock when given Z or an offset", function()
     assert.are.equal("2026-01-01T10:00:00", time.instant_to_local "2026-01-01T10:00:00Z")
     assert.are.equal("2026-01-01T10:00:00", time.instant_to_local "2026-01-01T10:00:00.250Z")

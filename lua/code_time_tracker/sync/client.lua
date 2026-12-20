@@ -39,6 +39,26 @@ ON CONFLICT(session_uuid) DO UPDATE SET
     is_deleted = 0
 ]]
 
+-- Same statement with a NULL owner_user_id literal, because a trailing nil in
+-- the parameter list would collapse the Lua array and break binding.
+local UPSERT_NULL_OWNER_SQL = [[
+INSERT INTO coding_sessions(
+    session_uuid, user_id, project_name, language, platform, ide_name, ide_version,
+    start_time, end_time, last_modified, is_synced, synced_at, sync_version, owner_user_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, NULL)
+ON CONFLICT(session_uuid) DO UPDATE SET
+    project_name = excluded.project_name,
+    language = excluded.language,
+    start_time = excluded.start_time,
+    end_time = excluded.end_time,
+    last_modified = excluded.last_modified,
+    is_synced = 1,
+    synced_at = excluded.synced_at,
+    sync_version = excluded.sync_version,
+    owner_user_id = NULL,
+    is_deleted = 0
+]]
+
 local DELETE_SQL = [[
 UPDATE coding_sessions
 SET is_deleted = 1, last_modified = ?, is_synced = 1, synced_at = ?, sync_version = ?
@@ -287,12 +307,19 @@ end
 --- Map a stored row to the wire session object.
 ---@param row table
 ---@return table?
+---@return string? reason
 local function to_wire_session(row)
   local start_time = time.local_to_instant(row.start_time)
+  if not start_time then
+    return nil, "unreadable start_time"
+  end
   local end_time = time.local_to_instant(row.end_time)
+  if not end_time then
+    return nil, "unreadable end_time"
+  end
   local modified_at = time.local_to_instant(row.last_modified)
-  if not start_time or not end_time or not modified_at then
-    return nil
+  if not modified_at then
+    return nil, "unreadable last_modified"
   end
   local ide_version = row.ide_version
   if ide_version == vim.NIL then
@@ -336,9 +363,30 @@ local function record_push_at(db, device_id)
   return connection.execute(db, PUSH_CURSOR_SQL, { device_id, device_id, now, now })
 end
 
+--- Register this device with the server (idempotent).
+---@param opts { device_id: string, api_key: string, server_url: string }
+---@return { ok: boolean, err?: string, code?: string, action?: string }
+function M.register(opts)
+  local url, config_failure = validate_config(opts)
+  if not url then
+    return config_failure
+  end
+  local resp = http.request {
+    method = "POST",
+    url = url .. "/api/v1/devices",
+    headers = request_headers(opts),
+    body = vim.json.encode(device.registration(opts.device_id)),
+  }
+  local _, failure = decode_response(resp, opts.api_key)
+  if failure then
+    return failure
+  end
+  return { ok = true }
+end
+
 --- Push local sessions to the server.
 ---@param opts { db: CttDb, device_id: string, api_key: string, server_url: string, batch_size?: integer }
----@return { ok: boolean, pushed?: integer, err?: string, code?: string, action?: string }
+---@return { ok: boolean, pushed?: integer, skipped?: table[], err?: string, code?: string, action?: string }
 function M.push(opts)
   local url, config_failure = validate_config(opts)
   if not url then
@@ -350,12 +398,21 @@ function M.push(opts)
   end
 
   local pushed = 0
+  local skipped = {}
+  local skipped_uuids = {}
   while true do
-    local dirty = sessions.list_dirty(opts.db, { limit = batch_size })
+    -- Skipped rows stay dirty but are excluded from subsequent batches, so a
+    -- bad row neither stalls newer sessions nor loops forever.
+    local dirty = sessions.list_dirty(opts.db, { limit = batch_size + #skipped })
     if not dirty.ok then
       return storage_failure(dirty, opts.api_key, "pushed", pushed)
     end
-    local rows = dirty.rows or {}
+    local rows = {}
+    for _, row in ipairs(dirty.rows or {}) do
+      if not skipped_uuids[row.session_uuid] then
+        rows[#rows + 1] = row
+      end
+    end
     if #rows == 0 then
       break
     end
@@ -363,41 +420,64 @@ function M.push(opts)
     local wire_sessions = {}
     local uuids = {}
     for _, row in ipairs(rows) do
-      local wire = to_wire_session(row)
+      local wire, reason = to_wire_session(row)
       if wire then
         wire_sessions[#wire_sessions + 1] = wire
         uuids[#uuids + 1] = row.session_uuid
+      else
+        skipped_uuids[row.session_uuid] = true
+        skipped[#skipped + 1] = { uuid = row.session_uuid, reason = reason }
       end
     end
-    if #wire_sessions == 0 then
-      break
+
+    if #wire_sessions > 0 then
+      local resp = http.request {
+        method = "POST",
+        url = url .. "/api/v1/sync/push",
+        headers = request_headers(opts),
+        body = vim.json.encode { deviceId = opts.device_id, sessions = wire_sessions },
+      }
+      local _, failure = decode_response(resp, opts.api_key)
+      if failure then
+        failure.pushed = pushed
+        if #skipped > 0 then
+          failure.skipped = skipped
+        end
+        return failure
+      end
+
+      pushed = pushed + #uuids
+      local marked = mark_synced(opts.db, uuids)
+      if not marked.ok then
+        return storage_failure(marked, opts.api_key, "pushed", pushed)
+      end
+      local recorded = record_push_at(opts.db, opts.device_id)
+      if not recorded.ok then
+        return storage_failure(recorded, opts.api_key, "pushed", pushed)
+      end
     end
 
-    local resp = http.request {
-      method = "POST",
-      url = url .. "/api/v1/sync/push",
-      headers = request_headers(opts),
-      body = vim.json.encode { deviceId = opts.device_id, sessions = wire_sessions },
+    if #rows < batch_size then
+      break
+    end
+  end
+
+  if #skipped > 0 then
+    local identifiers = {}
+    for _, entry in ipairs(skipped) do
+      identifiers[#identifiers + 1] = entry.uuid
+    end
+    return {
+      ok = false,
+      pushed = pushed,
+      skipped = skipped,
+      code = "INVALID_ROW",
+      action = "stop",
+      err = "skipped " .. #skipped .. " session(s) with unreadable timestamps: " .. table.concat(
+        identifiers,
+        ", "
+      ) .. " — check the local database rows",
     }
-    local _, failure = decode_response(resp, opts.api_key)
-    if failure then
-      failure.pushed = pushed
-      return failure
-    end
-
-    pushed = pushed + #uuids
-    local marked = mark_synced(opts.db, uuids)
-    if not marked.ok then
-      return storage_failure(marked, opts.api_key, "pushed", pushed)
-    end
-    local recorded = record_push_at(opts.db, opts.device_id)
-    if not recorded.ok then
-      return storage_failure(recorded, opts.api_key, "pushed", pushed)
-    end
-
-    if #rows < batch_size or #wire_sessions < #rows then
-      break
-    end
   end
 
   return { ok = true, pushed = pushed }
@@ -505,8 +585,14 @@ local function apply_change(db, change, device_id)
   end
   local platform = local_row and local_row.platform or platform_name()
   local user_id = local_row and local_row.user_id or device_id
+  -- `owner_user_id` is the signed-in server account id, never the installation
+  -- id: preserve an existing local value and leave it NULL for a new row.
+  local owner_user_id = nil
+  if local_row and local_row.owner_user_id ~= nil and local_row.owner_user_id ~= vim.NIL then
+    owner_user_id = local_row.owner_user_id
+  end
 
-  local upserted = connection.execute(db, UPSERT_SQL, {
+  local params = {
     session_uuid,
     user_id,
     project_name,
@@ -519,8 +605,13 @@ local function apply_change(db, change, device_id)
     last_modified,
     now,
     tonumber(change.clientVersion) or 0,
-    device_id,
-  })
+  }
+  local sql = UPSERT_NULL_OWNER_SQL
+  if owner_user_id ~= nil then
+    params[#params + 1] = owner_user_id
+    sql = UPSERT_SQL
+  end
+  local upserted = connection.execute(db, sql, params)
   if not upserted.ok then
     return upserted
   end
@@ -551,6 +642,7 @@ function M.pull(opts)
       body = vim.json.encode {
         deviceId = opts.device_id,
         lastPulledChangeId = position,
+        replayFromChangeId = position,
       },
     }
     local data, failure = decode_response(resp, opts.api_key)
