@@ -149,7 +149,37 @@ describe("code_time_tracker.ui.commands", function()
     assert.truthy(content:find("1h 0m 0s", 1, true))
     assert.truthy(content:find("█", 1, true))
     assert.truthy(content:find("░", 1, true))
+    assert.truthy(content:find("·", 1, true))
     assert.truthy(content:find("Sync is disabled.", 1, true))
+  end)
+
+  it("shouldFitTheWindow when the window is narrow and a duration is long", function()
+    local previous = vim.o.columns
+    vim.o.columns = 60
+    insert_row(db, {
+      session_uuid = "row-long",
+      project_name = "very-long-project-name-here",
+      language = "Lua",
+      start_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 40000),
+      end_time = os.date "%Y-%m-%dT%H:%M:%S",
+    })
+    local ok, err = pcall(function()
+      local result = commands.open_summary()
+      assert.is_true(result.ok)
+      local _, lines = current_summary_buffer()
+      for _, line in ipairs(lines) do
+        assert.is_true(vim.fn.strdisplaywidth(line) <= 60, "line too wide: " .. line)
+      end
+      local content = table.concat(lines, "\n")
+      assert.truthy(content:find("11h 6m 40s", 1, true))
+      assert.truthy(content:find("Current Streak:", 1, true))
+      assert.truthy(content:find("Max Streak:", 1, true))
+    end)
+    vim.o.columns = previous
+    close_summary()
+    if not ok then
+      error(err)
+    end
   end)
 
   it("shouldRenderEmptyState when no sessions exist", function()
