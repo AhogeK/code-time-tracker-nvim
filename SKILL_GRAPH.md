@@ -3,13 +3,13 @@
 > **用途**：AI 在会话开始时扫描本文件，识别可用技能并按需加载（AGENTS.md §7 要求先列同类技能再选择）。
 > **维护**：新增 / 删除 / 修改技能后必须同步本文件——**本文件只列实际存在的技能**，不留幽灵条目。
 > **位置**：项目根目录，与 `AGENTS.md` 同级。
-> **来源**：本机 magpie 技能库 `~/.config/magpie/library/skills/`（实测 633 个 SKILL.md），去重后 **633**。
+> **来源**：本机 magpie 技能库 `~/.config/magpie/library/skills/`（实测 646 个 SKILL.md，其中 639 个带 frontmatter name），加用户技能 1 个，去重后 **640**。
 
 ## 技能发现机制（本机实测）
 
 | 来源 | 路径 | 实测数量 | 说明 |
 |---|---|---|---|
-| magpie 技能库 | `~/.config/magpie/library/skills/<name>/SKILL.md` | 631 | **当前唯一技能来源**（含 24 个嵌套子目录树） |
+| magpie 技能库 | `~/.config/magpie/library/skills/<name>/SKILL.md` | 639 | **当前唯一技能来源**（含 24 个嵌套子目录树） |
 | 用户技能 | `~/.agents/skills/` | 1 | AGENTS.md §7 保护，只在用户明确要求时创建 |
 | opencode 技能 | `~/.config/opencode/skills/` | 0 | 目录存在但无 SKILL.md |
 | 托管技能 | `~/.omp/agent/managed-skills/` | 0 | 由 `manage_skill` 工具创建 |
@@ -21,12 +21,11 @@
 - 技能描述取自各自的 `SKILL.md` 前言 `description`，不编造。
 - 新增/删除技能后同轮重跑测绘并更新本文件；条目必须与文件系统一一对应。
 
-## Agent & AI tooling（77）
+## Agent & AI tooling（76）
 
 | 技能 | 说明 |
 |---|---|
 | `Monday.com Automation` | Automate Monday.com workflows, board management, team collaboration, and cross-board integrations version: 1.0.0 author: Claude Office Skills category… |
-| `_gstack-command` | Router for the gstack skill suite. (gstack) allowed-tools: - Bash - Read - AskUserQuestion triggers: - gstack - which gstack skill - route this with gstack |
 | `ai-agent-builder` | "Build AI agents with tools, memory, and multi-step reasoning - ChatGPT, Claude, Gemini integration patterns" version: "1.0.0" author: claude-office-skills… |
 | `airtable-automation` | "Airtable database automation - views, automations, integrations, and workflow triggers" version: "1.0.0" author: claude-office-skills license: MIT category… |
 | `apple-shortcuts-integration` | Create and trigger Apple Shortcuts for iOS/macOS automation and cross-platform workflows version: 1.0.0 author: Claude Office Skills category: automation tags… |
@@ -135,7 +134,7 @@
 | `transformers` | Hugging Face Transformers for loading Hub models, running pipeline inference, text generation, and Trainer fine-tuning on NLP, vision, audio, and multimodal… |
 | `user-chrome-tabs` | Drive the user's real Chrome on this macOS machine without hijacking, mutating or leaving behind their tabs. Use this before ANY browser automation here, and… |
 
-## Code & engineering（290）
+## Code & engineering（298）
 
 | 技能 | 说明 |
 |---|---|
@@ -154,6 +153,7 @@
 | `archify-review` | Review Archify issues, PRs, or code through value, cost, and impact to support evidence-based maintenance decisions. Use for issue triage, change reviews, and… |
 | `ask-sonner` | Guide to Sonner, the React toast library — install and wire up the Toaster, pick the right toast() call, promise and loading toasts, updating, dismissing and… |
 | `astropy` | Core Python library for astronomy and astrophysics workflows that need Astropy APIs, including units/quantities, coordinates, FITS I/O, tables, time systems… |
+| `autoplan` | Auto-review pipeline for feature plans/RFCs before coding: CEO, design, eng, DX (for PR code diffs, use /review). Runs… |
 | `batch-convert` | "Batch convert documents between multiple formats using a unified pipeline" version: "1.0" author: claude-office-skills license: MIT # Categorization category… |
 | `batch-processor` | "Process multiple documents in bulk with parallel execution" version: "1.0" author: claude-office-skills license: MIT # Categorization category: workflow tags… |
 | `beautify-github-readme` | Redesign GitHub README homepages or create project-native pure SVG, hybrid SVG-composed PNG/WebP, and opt-in animated GIF assets. Use when a user asks to… |
@@ -165,6 +165,7 @@
 | `build-iterated-agentic-loop` | build a repo-local skill and install a matching iterated coding-agent GitHub Actions workflow, prompt, memory file, and reference templates |
 | `bulk-rnaseq` | Prepares bulk RNA-seq FASTQ, Salmon, STAR or featureCounts output for gene-level differential expression. Covers nf-core/rnaseq and standalone quantification… |
 | `cantera` | Runs Cantera homogeneous chemical reactors and evaluates ignition delay with mechanism provenance, conservation checks, and numerical refinement. Use for… |
+| `careful` | Safety guardrails for destructive commands (not for general coding cautions). Warns before rm -rf, DROP TABLE, force-pu… |
 | `cellprofiler` | Runs reproducible CellProfiler microscopy pipelines for nuclear segmentation, cell counts, and per-object fluorescence measurements. Supports image/channel… |
 | `cellxgene-census` | Queries the CZ CELLxGENE Census programmatically for versioned public single-cell and spatial transcriptomics data. Use when you need population-scale cell… |
 | `changelog-generator` | "Generate release notes from git commits, updates, or feature lists" version: "1.0" author: claude-office-skills license: MIT # Categorization category… |
@@ -247,6 +248,7 @@
 | `find-animation-opportunities` | Search a codebase or UI for places that don't animate but should, and reject everything that shouldn't. Read-only; it proposes motion with exact values, it… |
 | `folklore-variant-evidence` | "Retrieves ClinGen gene-disease validity assertions for a public gene or disease, and reviews source-linked public evidence and literature for one supported… |
 | `form-builder` | "Build interactive document forms and questionnaires using docassemble" version: "1.0" author: claude-office-skills license: MIT # Categorization category… |
+| `freeze` | Restrict file edits to a specific directory for the session. Blocks Edit, Write and NotebookEdit outside the allowed pa… |
 | `frontend-ui-engineering` | Builds production-quality, accessible, responsive user-facing UIs. Use when building or modifying interfaces and pages, creating components, implementing… |
 | `genomic-coordinates` | Converts genomic intervals between coordinate conventions, normalises and compares variant representations, and detects assembly or contig-naming mismatches… |
 | `genomic-intelligence` | "Predicts regulatory features, gene structure, and expression directly from DNA sequence using Genomic Intelligence's hosted transformer DNA language models —… |
@@ -259,6 +261,7 @@
 | `glycoengineering` | Analyzes and engineers protein glycosylation by scanning canonical N-glycosylation sequons, describing S/T-rich regions, checking curated glycan evidence, and… |
 | `google-ads-manager` | "Google Ads campaign management - campaign setup, keyword research, bid optimization, and performance reporting" version: "1.0.0" author: claude-office-skills… |
 | `gstack` | \| Picks the right gstack skill: planning, review, QA, shipping, docs, security or design. Routes QA by intent and browser interaction to /browse. Use when you… |
+| `gstack-ship` | Ship it: merge the base, run tests, review the diff, bump VERSION and CHANGELOG, push and create a PR. Use when asked t… |
 | `gstack-upgrade` | \| Upgrade gstack to the latest version. Detects global vs vendored install, runs the upgrade, and shows what's new. Use when asked to "upgrade gstack", "update… |
 | `gtars` | Supports Gtars for local genomic interval models and set algebra, overlaps and counts, consensus and coverage, tokenization, fragment processing, and… |
 | `histolab` | Extracts and preprocesses whole-slide histology image tiles with Histolab. Use for WSI inspection, tissue masks, random/grid/score-based tile extraction, H&E… |
@@ -328,6 +331,8 @@
 | `phylogenetics` | Builds and analyzes phylogenetic trees using MAFFT multiple sequence alignment, IQ-TREE maximum likelihood with ModelFinder and branch support, and FastTree… |
 | `pi-agent` | Builds with and operates Pi, the minimal terminal coding harness. Use for installing Pi, configuring providers/models/settings/environment variables, creating… |
 | `pick-ui-library` | Pick the library for a frontend task from a curated list — primitives, toasts, drawers, command menus, OTP, numbers, charts, virtualization, drag and drop… |
+| `plan-ceo-review` | CEO/founder-mode plan review. Rethink the problem, find the 10-star product, challenge premises, expand scope when it c… |
+| `plan-eng-review` | Use when planning a feature or reviewing a plan: locks in architecture, data flow, edge cases, tests. Covers performanc… |
 | `ppt-visual` | "Design presentation visuals and slide layouts. Create visual concepts, suggest graphics, and provide design specifications for impactful PowerPoint slides."… |
 | `pptx-manipulation` | ">" version: "1.0" author: claude-office-skills license: MIT # Categorization category: presentation tags: - pptx - powerpoint - manipulation - editing… |
 | `pptx-posters` | Creates and audits editable scientific posters in macro-free PowerPoint (.pptx) from author-approved local content and assets. Used when the requested… |
@@ -364,6 +369,7 @@
 | `research-grants` | Supports research proposal preparation and review for NSF, NIH, DOE, DARPA, and Taiwan NSTC, including opportunity-specific requirements, aims, review… |
 | `reverse-engineer-anything` | Reverse engineer native, JVM, managed, Electron/JavaScript, packaged, firmware, and browser targets with REA, and build agent environments (AgentEnv bundles)… |
 | `reverse-engineering` | Use when 逆向 macOS 二进制或私有 API：stripped Mach-O、arm64e、Apple 系统进程（Dock/WindowServer/某个 .app），需要 Ghidra headless 静态定位、Hopper（fat/universal、GUI 交互）分析或 LLDB 动态验证，或维护… |
+| `review` | Use when you review a diff before it lands: local changes, a branch or a PR. Finds bugs that pass CI and break producti… |
 | `review-animations` | Reviews animation and motion code against a high craft bar derived from Emil Kowalski's design engineering philosophy. Default to flagging; approval is earned… |
 | `rowan` | Rowan is a cloud-native molecular modeling and medicinal-chemistry workflow platform with a Python API. Use for pKa and macropKa prediction, conformer and… |
 | `scaffold-exercises` | Create exercise directory structures with sections, problems, solutions, and explainers that pass linting. Use when user wants to scaffold exercises, create… |
@@ -411,6 +417,7 @@
 | `ui` | "Produces distinctive production UI and screenshot-grounded visual polish. Use when building or restyling pages, components, or typography. Not for backend… |
 | `umap-learn` | Applies UMAP-learn to nonlinear dimensionality reduction, 2D/3D embeddings, clustering preprocessing, supervised or semi-supervised UMAP, DensMAP, AlignedUMAP… |
 | `uncertainty-and-units` | Tracks physical units and propagates measurement uncertainty in scientific calculations using pint and uncertainties. Use for unit conversion and dimensional… |
+| `unfreeze` | Clear the freeze boundary set by /freeze, allowing edits to all directories again. Use when you want to widen edit scop… |
 | `vercel-cli-with-tokens` | Deploy and manage projects on Vercel using token-based authentication. Use when working with Vercel CLI using access tokens rather than interactive login —… |
 | `vercel-composition-patterns` | React composition patterns that scale. Use when refactoring components with boolean prop proliferation, building flexible component libraries, or designing… |
 | `vercel-react-best-practices` | React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, reviewing, or refactoring React/Next.js… |

@@ -119,6 +119,10 @@
   - 远端 nvim 0.12.6 与本地 0.13.0 都要跑 `make test`。
   - `nvim_get_hl` 签名是 `(ns_id, { name = ..., link = true })`，不是三参。
   - 汇总分屏 `nvim_win_set_height` 不包含 winbar，需 `content_height + 1`。
+  - 阶段收口 `SKILL_GRAPH.md` 对账（2026-12-21）：机库 646 个 SKILL.md（639 带 frontmatter name）+ 用户技能 1
+    = 640；删掉幽灵条目 `_gstack-command`，补入 8 个 gstack 子技能（autoplan / careful / freeze /
+    gstack-ship / plan-ceo-review / plan-eng-review / review / unfreeze），各分类计数与行数复核一致
+    （0 幽灵 / 0 遗漏）。匹配技能用 frontmatter `name`，不是目录名（`taste-*` 子技能目录名与 name 不同）。
   - `nvim_set_hl(..., { default = true })` 对「已清空的组」无效（空定义会挡住 default link）：
     `apply()` 需先查组是否已定义——已定义用 `default = true`（用户/主题优先），未定义用 `default = false` 强制恢复；
     `:colorscheme` 会保留旧的 default link，所以测试必须清空组再触发 `ColorScheme` 才能抓住回归。
