@@ -11,7 +11,7 @@
 | M2 采集（活动 → 会话 → 落库） | ✅ 完成 (2026-12-21) | PR #2 → master `97cbc01`；版本 0.3.0；`tracking/{events,session,init}` + 退出 flush + 60 s 阈值 + `start_tracking`/`stop_tracking`；`make gate` 通过 |
 | M3 本地统计 | ✅ 完成 (2026-12-21) | PR #3 → master `6edf2da`；版本 0.4.0；`stats/{period,aggregate,language_display,init}` + 仓库自带 fixture；merged/raw 双语义；`make gate` 通过 |
 | M4 同步（ctt-server push/pull） | ✅ 完成 (2026-12-21) | PR #4 → master `ab703f3`；版本 0.5.0；`credentials` + `sync/{http,device,client,conflict,errors,time,init}`；curl seam、500/批 push、游标 pull + replayFromChangeId、冲突优先级、设备注册；`make gate` 通过 |
-| M5 UI（状态栏 + 汇总命令 + 帮助） | ⬜ 未开始 | 计划阶段 5 |
+| M5 UI（状态栏 + 汇总命令 + 帮助） | ✅ 完成 (2026-12-21) | PR #5 → master `029e51c`；版本 0.6.0；`ui/{init,statusline,commands}` + `plugin/code_time_tracker.lua` + 帮助/README/`verify-package` 校验 + 13 项真实 Neovim 表面验收（截图）；`make gate` / `make package` / `make verify-package` 通过 |
 
 ## 阶段顺序说明
 

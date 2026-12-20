@@ -5,12 +5,12 @@
 
 ## Current Status
 
-- **阶段**：M0 初始化、M1 存储层、M2 采集、M3 本地统计、M4 同步已完成并交付 master；
-  **M5 UI（状态栏 + 汇总命令 + 发布准备）**是最后一步。
-- **版本**：`0.5.0`（`lua/code_time_tracker/version.lua`）；未发布，无 tag / Release。
-- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#4 均为 rebase 合并）。
+- **阶段**：M0–M5 全部完成并交付 master（存储 → 采集 → 统计 → 同步 → UI）。计划内的功能阶段全部落地。
+- **版本**：`0.6.0`（`lua/code_time_tracker/version.lua`）；**未发布**，无 tag / Release。
+- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#5 均为 rebase 合并）。
 - **验证**：`make gate` 通过（worktree guard、版本门、PCRE2 隐私扫描、`stylua --check`、`selene`、
-  headless 测试 179 项 / 22 spec 文件）。隐私扫描已修复：必须带 `--pcre2`，且扫描器报错会直接失败；
+  headless 测试 203 项 / 25 spec 文件）。`make package` + `make verify-package` 通过（46 项，
+  产物确定性：`gzip -n -9`）。隐私扫描必须带 `--pcre2` 且扫描器报错即失败；
   测试在沙箱 HOME 下运行（`scripts/gate.sh`），避免用户 IDE 并发写共享库造成的假阳性。
 - **产品代码现状**：
   - `storage/`：`connection`（LuaJIT FFI → 系统 `libsqlite3`，只读/读写不 CREATE，busy timeout 1000 ms）、
@@ -70,7 +70,9 @@
   - 隐私扫描用 look-around 必须加 `--pcre2`，否则 `rg` 退出 2 被吞掉导致扫描形同虚设；
   - 退出 Neovim 不 flush 会丢会话 → 必须注册 `VimLeavePre` 调 `tracking.stop()`。
 - **待办线索**：
-  - M5 UI（状态栏组件 + `:CodeTimeTracker` 汇总 + 真实 Neovim 14 项表面清单验收）+ 发布准备。
+  - 正式发布（Neovim 插件目录 / GitHub Release）需要用户宣布发布窗口；发布前只走 0.x。
+  - 真实端到端同步（对运行中的 ctt-server）与 Windows/Linux 真机尚未验证。
+  - 词表缺口（Neovim filetype token）待词表 owner 收编：`.omp/requirements/language-vocabulary-neovim/requirement.md`。
 
 ## [2026-12-21] M3 本地统计 + M4 同步交付
 
@@ -89,3 +91,21 @@
   - pull 必须带 `replayFromChangeId`，否则 apply 失败会永久丢页；
   - 拉取行不得把安装 id 写进 `owner_user_id`（那是服务端账号 id）；
   - 同步回合要先注册设备。
+
+## [2026-12-21] M5 UI + 发布准备交付（计划内功能阶段全部完成）
+
+- **做了什么**：
+  - **M5（PR #5 → master `029e51c`，版本 0.6.0）**：`ui/statusline.lua`（缓存组件、不碰 DB、
+    `⏱?` 表示共享库不可用、`format_duration`）、`ui/commands.lua`（`:CodeTimeTracker` 只读
+    scratch buffer 汇总 / `sync` / `status`，覆盖空/缺库/忙/同步未配置状态）、
+    `plugin/code_time_tracker.lua`（命令注册）、`init.lua` 暴露 `statusline()`；
+    帮助/README 与配置双向校验；`verify-package.sh` 断言词表与命令文件并钉 hash；
+    `.gitignore` 补 `/build`；`package.sh` 用 `gzip -n -9` 使产物确定化。
+  - 真实 Neovim 表面验收 13 项（60/120 列、浅/深主题截图，空/不可用/满数据状态），截图在
+    `~/Pictures/screenshots/phase5-*.png`。
+- **踩过的坑（已写入规则）**：
+  - 状态栏片段必须用 `%{v:lua.require(...)}`，且 `%{%...%}` 会把结果当格式串再解析（`%{%v:ln%}` 报 E121）；
+  - 状态栏缓存要在会话写入时刷新（`User CodeTimeTrackerSessionWritten`），不能只靠 30 s 定时器；
+  - `git archive | gzip -9` 把时间写进 gzip 头 → 产物不可复现，需 `gzip -n -9`；
+  - `build/` 必须进 `.gitignore`；
+  - 实现 agent 可能把文件同时写到主检出 → 合并前先检查主工作树 `git status`。
