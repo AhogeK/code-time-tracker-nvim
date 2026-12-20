@@ -14,6 +14,9 @@
 | 本机现状 | 文件存在，2,207,744 bytes，3,933 条会话 | 本机实测（2026-12-21） |
 | 表 | `coding_sessions`、`app_user`、`sync_cursor` | 本机 `sqlite_master` 实测 |
 | `coding_sessions` 列 | `id, session_uuid, user_id, project_name, language, platform, ide_name, start_time, end_time, last_modified, is_deleted, is_synced, synced_at, sync_version, owner_user_id, ide_version` | 本机 `pragma table_info` 实测 |
+| `session_uuid` 约束 | `TEXT NOT NULL UNIQUE` + 唯一索引 `idx_session_uuid` | JetBrains `MigrationManager.kt:20,53-56`（`pragma table_info` 不显示 UNIQUE，要看 `pragma index_list`） |
+| 其余索引 | `idx_sessions_time_range(is_deleted, start_time, end_time)`、`idx_sessions_min_time(is_deleted, start_time)`、`idx_sessions_sync_state(is_synced, last_modified)` | JetBrains `MigrationManager.kt:58-71` |
+| 身份解析顺序 | 读 `app_user` → 读 `coding_sessions` → 生成 UUIDv4 并 `INSERT OR IGNORE INTO app_user` | JetBrains `DatabaseManager.kt:44-63`；VS Code `src/storage/repositories.ts:181-208` |
 | `sync_cursor` 列 | `user_id, device_id, last_pulled_change_id, last_push_at, updated_at, last_sync_at`；主键 `(user_id, device_id)` | 本机实测 + JetBrains 端 `database/MigrationManager.kt:93-101` |
 | 写入语句（家族端） | `INSERT INTO coding_sessions(session_uuid, user_id, project_name, language, platform, ide_name, ide_version, start_time, end_time, last_modified, is_synced, synced_at, sync_version[, owner_user_id])` | JetBrains 端 `database/SessionRepository.kt:53-56, 249-251` |
 | busy_timeout / WAL | 家族两端均未设置 | JetBrains 端全仓 grep 仅命中 `PRAGMA table_info`；VS Code 端决定同样不切 WAL |
@@ -34,10 +37,15 @@
 | 文件 | `src/main/resources/language/vocabulary.json` | 服务端与 JetBrains 端各一份 |
 | 大小 | 39,845 bytes | 本机 `wc -c` 实测 |
 | sha256 | `be7de60211d7604b68a70bcb399b8252f5d4a51576a88100f995fb9a43a8ea04` | 本机 `shasum -a 256` 实测（两端**完全相同**） |
-| 条目 | canonical 842 / aliases 489 / nonLanguages 76，version 2 | 按 JSON 行区间实测（待用解析器复核，见下） |
+| 条目 | canonical 842 / aliases 489 / nonLanguages 76，version 2 | `jq` 逐键计数实测（已复核） |
 | 归一规则 | `strip().toLowerCase(Locale.ROOT)` 匹配；未命中则原样保留并标 `recognized=false` | `ctt-server/.../language/LanguageVocabulary.java:140-157` |
+| Java 空白集 | `\t \n \u000B \f \r \u001C-\u001F \u0020 \u1680 \u2000-\u2006 \u2008-\u200A \u2028 \u2029 \u205F \u3000`（**不含** NBSP / U+2007 / U+FEFF） | `LanguageVocabulary.java:218-220`；VS Code 端逐字镜像 `src/language/language-vocabulary.ts` |
+| 词表条目分布 | canonical 842（programming 562 / markup 73 / data 189 / prose 18）、aliases 489、nonLanguages 76、version 2 | `jq` 逐键计数实测（两端 hash 相同的同一份文件） |
+| 最长规范名 | 34 字符（`Microsoft Developer Studio Project`），**没有**规范名超过服务端 DTO 的 50 字符上限 | `jq` 实测；50 是服务端 DTO 上限，本地 `language` 列为 TEXT 无长度约束 |
+| Neovim 覆盖率 | Neovim 0.13 报告 840 个 filetype，词表只认 **269** 个（缺口如 `cs`→C#、`cl`、`h`/`hpp`、`txt`、`cfg`、`env`、`vimrc`、`ex`/`exs`、`erl`、`hs`、`fs`、`clj`、`tf`、`gql`、`cshtml`） | 本机 `vim.fn.getcompletion("", "filetype")` × 词表索引实测 |
+| 客户端展示桥接 | 只在词表判定 `unknown` 时生效；不重写存储值与推送值 | VS Code `src/stats/vscode-language-display.ts`（3 条）+ 其 `.omp/requirements/language-vocabulary-vscode/requirement.md` |
 | 归一时机 | 读取/聚合时归一，写入存原值 | `ctt-server/.../sync/service/SyncPushService.java:408`、`stats/service/StatsCalculator.java:472-474` |
-| 字段长度上限 | `language` ≤ 50 字符（DTO 与 DB 列一致） | `ctt-server/.../sync/dto/SyncSessionDto.java:44-47` |
+| 字段长度上限 | **服务端 DTO** 的 `language` ≤ 50 字符；本地 `coding_sessions.language` 是 `TEXT` 无长度约束 → 超限在**推送边界**截断，本地不截 | `ctt-server/.../sync/dto/SyncSessionDto.java:44-47`；本地 DDL `MigrationManager.kt:26` |
 
 ## 同步契约（ctt-server）
 
@@ -79,5 +87,12 @@
 
 ## 尚未用解析器复核的项（待确认）
 
-- 词表条目数 842 / 489 / 76 是按 JSON 行区间推算，尚未用 JSON 解析器逐键计数。
 - 服务端 69 个端点的总数来自逐文件 grep 映射注解，未与运行时 OpenAPI 交叉核对。
+
+## 2026-12-21 新增（已复核）
+
+- 词表条目数 842 / 489 / 76 已用 `jq` 逐键计数复核，与原推算一致。
+- `session_uuid` 的 `UNIQUE` 约束与四个索引已从 owner 的 `MigrationManager.kt` 逐行核对。
+- 身份解析顺序（`app_user` → `coding_sessions` → 生成 UUIDv4 写 `app_user`）已从两个兄弟端核对。
+- Neovim filetype 覆盖率 269/840 已实测，缺口见
+  `.omp/requirements/language-vocabulary-neovim/requirement.md`（本仓库 `.omp/`，不提交）。

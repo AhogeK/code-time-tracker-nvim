@@ -63,3 +63,33 @@
 
 API key（`cttak_<8位前缀>_<32位密钥>`）只写入本机权限 0600 的文件，不进配置、不进日志、
 不进状态栏；界面只展示前缀。
+
+## 11. 本地用户身份由家族统一解析，不由客户端自造
+
+`coding_sessions.user_id` 是 `NOT NULL`，取值不是客户端自己发明的：家族的解析顺序是
+**先读 `app_user` → 再读 `coding_sessions` → 都没有才生成 UUIDv4 并 `INSERT OR IGNORE INTO app_user`**。
+`app_user` 因此是**唯一允许写在 `coding_sessions` 之外的表**，且只写本机安装自己的那一行。
+`deviceId` 用同一个安装 id，这样 `sync_cursor` 的复合主键 `(user_id, device_id)` 与其他端对齐。
+（依据：JetBrains `database/DatabaseManager.kt:44-63`；VS Code `src/storage/repositories.ts:181-208`；
+本机实测 `app_user` 只有一行）
+
+## 12. `INSERT OR IGNORE` 会静默吞掉 NOT NULL 违规
+
+`session_uuid` 是 `NOT NULL UNIQUE`，所以家族用 `INSERT OR IGNORE` 做去重——但 SQLite 的
+冲突处理算法会**连带跳过 NOT NULL 违规的行**，插入静默成功、行却不存在。
+因此写入路径必须：**写前校验必填列非空**（缺列直接报错、什么都不写），
+**写后按 `session_uuid` 回读**来区分「重复（已存在）」与「被跳过（失败）」。
+把 `changes == 0` 直接当成成功是静默丢数据。
+（依据：本机临时库实测；JetBrains 端 `SessionRepository.kt:93-98` 的导入路径同样用 `INSERT OR IGNORE`）
+
+## 13. 语言口径靠共享词表统一，客户端只补「只影响展示」的桥接
+
+三个客户端写入 `language` 的原始值本来就不同（IntelliJ 写 `JAVA`/`Markdown`，
+VS Code 写 `markdown`）。统一发生在**读取时**：服务端词表（842 canonical / 489 aliases /
+76 nonLanguages，version 2）按「Java 空白集剥离 → 小写 → nonLanguages → canonical/aliases →
+未知原样保留」归一，未知值**保持原样**而不是被改写。
+每个客户端额外带一张**只影响展示**的本地桥接表，仅在词表判定为 `unknown` 时生效，
+且存储值与推送值永不重写——VS Code 端 `src/stats/vscode-language-display.ts` 是这套做法的样板
+（当前 3 条），缺口登记在各自的 `.omp/requirements/` 里。
+（依据：`ctt-server/.../language/LanguageVocabulary.java:139-154`；
+JetBrains `util/LanguageVocabulary.kt:25-26`；VS Code `src/stats/vscode-language-display.ts`）
