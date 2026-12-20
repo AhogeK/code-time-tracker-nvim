@@ -7,7 +7,9 @@ CONTENTS                                                    *code-time-tracker*
   2. Requirements .......................... |code-time-tracker-requirements|
   3. Setup .................................. |code-time-tracker-setup|
   4. Configuration .......................... |code-time-tracker-configuration|
-  5. Family ................................. |code-time-tracker-family|
+  5. Commands ................................ |code-time-tracker-commands|
+  6. Statusline ............................ |code-time-tracker-statusline|
+  7. Family ................................. |code-time-tracker-family|
 
 ==============================================================================
 1. INTRODUCTION                                 *code-time-tracker-introduction*
@@ -16,9 +18,9 @@ Code Time Tracker records how long you code and turns it into private, local
 analytics. It is the third client of the Code Time Tracker family and shares
 one coding history with the JetBrains plugin and the VS Code extension.
 
-This plugin is under development. It records sessions from editor activity
-when tracking is enabled; statistics, sync and the statusline are not
-implemented yet.
+It records sessions from editor activity, aggregates them locally, optionally
+syncs them with a self-hosted ctt-server and exposes a statusline component
+and a summary command.
 
 ==============================================================================
 2. REQUIREMENTS                                 *code-time-tracker-requirements*
@@ -26,6 +28,9 @@ implemented yet.
 - Neovim 0.10 or later.
 - The session database shared with the JetBrains plugin. The JetBrains plugin
   owns the schema; this plugin never creates or migrates it.
+- The system `curl` binary on `PATH` when sync is configured. It is a system
+  tool, not a plugin dependency; without both a server URL and an API key no
+  request is made.
 
 ==============================================================================
 3. SETUP                                               *code-time-tracker-setup*
@@ -41,7 +46,8 @@ setup({opts})
 <
 
 Tracking is opt-in: set `tracking.enabled = true` in {opts}, or call
-`start_tracking()` yourself.
+`start_tracking()` yourself. `setup()` also registers the commands and
+refreshes the statusline cache.
 
                                                   *code_time_tracker.start_tracking()*
 start_tracking({opts})
@@ -59,35 +65,98 @@ stop_tracking()
     row could not be written. An open session is also flushed automatically
     on `VimLeavePre` when Neovim quits.
 
+                                                  *code_time_tracker.statusline()*
+statusline()
+
+    Return the statusline component string. See |code-time-tracker-statusline|.
+
 ==============================================================================
 4. CONFIGURATION                           *code-time-tracker-configuration*
 
-The defaults live in `lua/code_time_tracker/config.lua`.
+The defaults live in `lua/code_time_tracker/config.lua`; `setup()` merges the
+user's options over them. Every option:
 
-    idle_threshold_ms   integer   Idle time in milliseconds after which the
-                                 current session is closed; the default is the
-                                 family-compatible threshold. Default: 60000.
-    idle_check_interval_ms
-                        integer   How often the idle timer checks the open
-                                 session, in milliseconds. Default: 5000.
-    tracking            table     `{ enabled = boolean }`; whether `setup()`
-                                 starts tracking automatically. Default:
-                                 `{ enabled = false }`.
-    database_path        string    Path of the shared session database.
-                                 Default: `~/.config/code-time-tracker/coding_data.db`
-                                 (`%APPDATA%\code-time-tracker\coding_data.db`
-                                 on Windows).
-    server_url           string    Base URL of the ctt-server instance. Sync
-                                 stays disabled while this is empty.
-    api_key              string    API key for the ctt-server. Prefer the
-                                 credentials file over this option.
-    statusline           table     `{ enabled = boolean, scope = string }`;
-                                 `scope` is one of "total", "today", "week",
-                                 "month" or "year".
-    log_level            string    "debug", "info", "warn" or "error".
+    `idle_threshold_ms`        integer  Idle time in milliseconds after which
+                                        the current session is closed.
+                                        Default: 60000.
+    `idle_check_interval_ms`   integer  How often the idle timer checks the
+                                        open session, in milliseconds.
+                                        Default: 5000.
+    `tracking`                 table    Tracking settings. Default:
+                                        `{ enabled = false }`.
+    `tracking.enabled`         boolean  Whether `setup()` starts tracking
+                                        automatically. Default: false.
+    `database_path`            string   Path of the shared session database.
+                                        Default:
+                                        `~/.config/code-time-tracker/coding_data.db`
+                                        (`%APPDATA%\code-time-tracker\coding_data.db`
+                                        on Windows).
+    `busy_timeout_ms`          integer  Busy timeout in milliseconds for
+                                        the shared database connection.
+                                        Default: 1000.
+    `server_url`               string   Base URL of the ctt-server instance.
+                                        Sync stays disabled while this is
+                                        empty. Default: "".
+    `api_key`                  string   API key for the ctt-server. Prefer the
+                                        credentials file over this option.
+                                        Default: "".
+    `statusline`               table    Statusline component settings.
+                                        Default:
+                                        `{ enabled = true, scope = "today" }`.
+    `statusline.enabled`       boolean  Show the tracked time in the
+                                        statusline. Default: true.
+    `statusline.scope`         string   Which period to show: "total",
+                                        "today", "week", "month" or "year".
+                                        Default: "today".
+    `log_level`                string   "debug", "info", "warn" or "error".
+                                        Default: "info".
 
 ==============================================================================
-5. FAMILY                                             *code-time-tracker-family*
+5. COMMANDS                                         *code-time-tracker-commands*
+
+The commands are registered when the plugin loads and by `setup()`.
+
+                                                    *:CodeTimeTracker*
+:CodeTimeTracker
+    Open the read-only summary scratch buffer. It shows today, this week,
+    this month, this year, the total, the top languages, the top projects
+    and the sync state. The buffer has `buftype=nofile`,
+    `bufhidden=wipe`, `swapfile=false`, `filetype=code-time-tracker-summary`
+    and the window is titled "Code Time Tracker Summary".
+    Press `q` or `<C-w>` to close it.
+
+:CodeTimeTracker sync
+    Run one sync round and report the result. When sync is not configured
+    it reports "Sync is disabled." and makes no request.
+
+:CodeTimeTracker status
+    Show the plugin state as text: version, tracking on/off, database
+    availability, sync enabled/disabled and the last sync time.
+
+==============================================================================
+6. STATUSLINE                                     *code-time-tracker-statusline*
+
+The plugin never rewrites your `statusline` option. Add the component
+string yourself, for example:
+
+>vim
+    set statusline=%{v:lua.require('code_time_tracker').statusline()}%{%v:ln%}\ %f
+<
+
+The component is plain text without escape sequences, so it composes with
+any statusline expression and any statusline plugin. It is evaluated on
+every redraw and never touches the database: a cached value is refreshed on
+a 30-second timer.
+
+The component shows the tracked time for `statusline.scope` ("total",
+"today", "week", "month" or "year") in a compact duration form: `0m`, `45m`,
+`3h25m`, `2d3h`. When `statusline.enabled` is false it returns an empty
+string. When the shared database is unavailable it shows the distinct
+marker `⏱?` instead of `0m`, so an empty history is never confused with a
+broken database.
+
+==============================================================================
+7. FAMILY                                             *code-time-tracker-family*
 
 - JetBrains plugin ......... https://github.com/AhogeK/code-time-tracker
 - VS Code extension ........ https://github.com/AhogeK/code-time-tracker-vscode
