@@ -27,11 +27,17 @@ local function active_state()
 end
 
 describe("code_time_tracker.tracking.session", function()
-  it("should initialize both monotonic clocks when the session is created", function()
+  it("should initialize the monotonic start anchor when the session is created", function()
     local state = session.new(session_opts())
 
     assert.are.equal(START_MONO_MS, state.start_mono_ms)
-    assert.are.equal(START_MONO_MS, state.last_activity_ms)
+    assert.is_nil(state.last_activity_ms)
+  end)
+
+  it("should not be idle when the session has never had activity", function()
+    local state = session.new(session_opts())
+
+    assert.is_false(session.is_idle(state, START_MONO_MS + THRESHOLD_MS, THRESHOLD_MS))
   end)
 
   it("should record the latest activity time when on_activity is called", function()
@@ -112,7 +118,6 @@ describe("code_time_tracker.tracking.session", function()
 
   it("should refuse to close a session that has never had activity", function()
     local state = session.new(session_opts())
-    state.last_activity_ms = nil
 
     local result = session.close(state, ACTIVITY_MONO_MS + THRESHOLD_MS, THRESHOLD_MS)
 
