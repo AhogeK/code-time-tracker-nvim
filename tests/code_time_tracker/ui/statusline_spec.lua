@@ -81,6 +81,15 @@ describe("code_time_tracker.ui.statusline", function()
     end
   end)
 
+  it("shouldEmitPlainStatuslineText when composed into a statusline expression", function()
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    statusline.refresh()
+    local text = statusline.component()
+    assert.is_nil(text:find("%", 1, true), "statusline text must not contain %")
+    assert.is_nil(text:find("\n", 1, true), "statusline text must be single-line")
+    assert.is_nil(text:find("\27", 1, true), "statusline text must not contain escape sequences")
+  end)
+
   it("shouldFormatClockDurations when given seconds", function()
     assert.are.equal("01:30:00", statusline.format_clock(5400))
     assert.are.equal("00:00:00", statusline.format_clock(0))
