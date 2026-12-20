@@ -22,6 +22,6 @@ mkdir -p "${build_dir}"
 # Only the files a Neovim plugin needs; the AI workspaces and the local build
 # state never reach the artifact.
 git archive --format=tar --prefix="code-time-tracker-nvim-${version}/" \
-	HEAD lua plugin doc README.md CHANGELOG.md LICENSE | gzip -9 >"${artifact}"
+	HEAD lua plugin doc README.md CHANGELOG.md LICENSE | gzip -n -9 >"${artifact}"
 
 echo "packaged: $(pwd)/${artifact}"
