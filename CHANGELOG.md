@@ -7,6 +7,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.0] - Unreleased
+
+Aligns the user interface with the JetBrains plugin and VS Code extension: the statusline uses the
+family `<label>: HH:mm:ss` text, and the summary panel follows the family layout with a 14-day
+sparkline and adaptive distribution bars.
+
+### Changed
+
+- The statusline component renders the family text `Today: 01:30:00` instead of a compact duration
+  and clock icon; an unavailable database renders `Code Time Tracker: unavailable`.
+- The summary panel is titled `Code Time Tracker Statistics` in the window bar only and shows
+  Summary, Yearly Coding Activity, Languages, Projects and Sync sections with compact durations,
+  family percent formatting and the family empty, error and sync copy.
+
+### Added
+
+- A 14-day activity sparkline with its explicit maximum under Yearly Coding Activity.
+- Adaptive `█`/`░` distribution bars for Languages and Projects.
+- `daily_average` in the statistics summary.
+- `CodeTimeTracker*` highlight groups linked to canonical Neovim groups with `default = true`,
+  re-applied on `ColorScheme`, and summary extmarks for headings, labels, bars and the sparkline;
+  the plugin sets no literal colours, so any colorscheme applies and any group can be overridden.
+
 ## [0.6.0] - Unreleased
 
 Adds the user-interface layer: a statusline component and the `:CodeTimeTracker` summary, sync and
