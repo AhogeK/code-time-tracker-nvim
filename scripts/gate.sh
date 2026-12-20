@@ -52,8 +52,15 @@ fi
 scan_output="$(mktemp)"
 trap 'rm -f "$scan_output"' EXIT
 
-git ls-files -z | xargs -0 grep -nIE \
-	'/Users/[A-Za-z0-9._-]+/(Library|Desktop|Documents)|/home/[A-Za-z0-9._-]+/|(^|[^0-9])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9]|$)|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|Bearer [A-Za-z0-9._-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.' \
+# Loopback addresses are not host locators, so 127.0.0.0/8 and 0.0.0.0 stay allowed.
+git ls-files -z | xargs -0 rg --no-heading --line-number --with-filename \
+	-e '/Users/[A-Za-z0-9._-]+/(Library|Desktop|Documents)' \
+	-e '/home/[A-Za-z0-9._-]+/' \
+	-e '(?<![\d.])(?!127\.|0\.0\.0\.0)([0-9]{1,3}\.){3}[0-9]{1,3}(?![\d.])' \
+	-e 'ghp_[A-Za-z0-9]{20,}' \
+	-e 'sk-[A-Za-z0-9]{20,}' \
+	-e 'Bearer [A-Za-z0-9._-]{20,}' \
+	-e 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.' \
 	2>/dev/null | cut -d: -f1 | sort -u >"$scan_output" || true
 
 if [[ -s "$scan_output" ]]; then
