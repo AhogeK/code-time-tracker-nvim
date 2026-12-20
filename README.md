@@ -3,11 +3,12 @@
 Automatic coding-time tracking and private, local analytics for Neovim — part of the
 **Code Time Tracker** family, which shares one coding history across editors.
 
-**Status:** `v0.5.0` — under development. This version contains the shared-database storage layer,
+**Status:** `v0.6.0` — under development. This version contains the shared-database storage layer,
 the tracking layer that records sessions from editor activity, the local statistics layer that
 aggregates sessions into the summary, heatmap, streak, time-of-day, week-hour, language, project,
-hourly and weekday dimensions, and the sync layer that pushes and pulls sessions with a
-self-hosted ctt-server; the statusline and a published package are still ahead.
+hourly and weekday dimensions, the sync layer that pushes and pulls sessions with a self-hosted
+ctt-server, and the UI layer: a statusline component, the `:CodeTimeTracker` summary, sync and
+status commands, and a help file covering every option and command.
 
 ## The family
 
@@ -48,7 +49,7 @@ products). Its stages are:
   only read and report an empty history — it will not create the schema itself.
 - The system `curl` binary on `PATH` — the sync layer uses it to reach a self-hosted ctt-server;
   it is a system tool, not a plugin dependency. Sync stays off until both a server URL and an API
-  key are configured.
+  key are configured. `:CodeTimeTracker sync` and automatic sync rounds require `curl`.
 
 ## Installation
 
@@ -67,6 +68,30 @@ git clone https://github.com/AhogeK/code-time-tracker-nvim.git
 -- any other plugin manager, or a plain init.lua
 require("code_time_tracker").setup()
 ```
+
+## Statusline
+
+The plugin never rewrites your `statusline` option. Add the component yourself:
+
+```vim
+set statusline=%{v:lua.require('code_time_tracker').statusline()}%{%v:ln%}\ %f
+```
+
+The component shows the tracked time for `statusline.scope` (`total`, `today`, `week`, `month` or
+`year`) as compact plain text, such as `0m`, `45m`, `3h25m` or `2d3h`. It is evaluated on every
+redraw from a cached value refreshed every 30 seconds and never touches the database; when the
+shared database is unavailable it shows `⏱?` instead of `0m`.
+
+## Commands
+
+- `:CodeTimeTracker` — open the read-only summary scratch buffer (today, this week, this month,
+  this year, total, top languages, top projects and sync state). Press `q` or `<C-w>` to close.
+- `:CodeTimeTracker sync` — run one sync round and report the result. Sync requires a
+  `server_url` and a stored API key, and the sync layer reaches the server through the `curl`
+  binary on `PATH`.
+- `:CodeTimeTracker status` — show the plugin state as text.
+
+See `:help code-time-tracker` for the full documentation.
 
 ## Development
 
