@@ -1,4 +1,5 @@
 # Build output and local dependencies
+/build
 /luarocks
 /lua_modules
 /.tests
