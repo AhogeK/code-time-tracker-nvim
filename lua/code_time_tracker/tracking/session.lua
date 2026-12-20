@@ -9,7 +9,7 @@
 ---@field ide_version string
 ---@field start_time string Local ISO local date-time
 ---@field start_mono_ms integer
----@field last_activity_ms integer
+---@field last_activity_ms integer?
 
 ---@class CttSessionRow
 ---@field session_uuid string
@@ -64,7 +64,6 @@ function M.new(opts)
     ide_version = opts.ide_version,
     start_time = opts.start_time,
     start_mono_ms = opts.now_ms,
-    last_activity_ms = opts.now_ms,
   }
 end
 
