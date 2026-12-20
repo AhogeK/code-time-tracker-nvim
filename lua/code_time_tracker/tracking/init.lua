@@ -11,16 +11,16 @@ local session = require "code_time_tracker.tracking.session"
 local storage = require "code_time_tracker.storage"
 local uuid = require "code_time_tracker.uuid"
 
-local MAX_PENDING_ATTEMPTS = 3
-
 local state = {
   running = false,
   db = nil,
   user_id = nil,
   session = nil,
   timer = nil,
+  augroup_id = nil,
   pending = {},
   project_cache = {},
+  last_error = nil,
 }
 
 --- The effective configuration after `setup()` ran.
@@ -68,34 +68,42 @@ local function project_name(bufnr)
   return name
 end
 
---- Insert one row, retrying only on a retryable (busy) error.
+--- Insert one row, classifying a failure.
 ---@param row CttSessionRow
 ---@return boolean ok
 ---@return boolean retryable
+---@return string? err
 local function insert_row(row)
   row.user_id = state.user_id
   local result = storage.sessions.insert(state.db, row)
   if result.ok then
-    return true, false
+    return true, false, nil
   end
   if result.code and storage.errors.classify(result.code) == storage.errors.RETRYABLE then
-    return false, true
+    return false, true, result.err
   end
-  return false, false
+  return false, false, result.err
 end
 
---- Write every pending row, leaving retryable rows for the next timer tick.
+--- Write every pending row.
+---
+--- Retryable (busy) rows stay pending for the next timer tick; a non-retryable
+--- failure drops the row and is remembered so `M.stop()` can report it.
+---@return string? err The error of the row that could not be written yet.
 local function flush_pending()
   while #state.pending > 0 do
     local entry = state.pending[1]
-    local ok, retryable = insert_row(entry.row)
-    if ok or not retryable or entry.attempts + 1 >= MAX_PENDING_ATTEMPTS then
+    local ok, retryable, err = insert_row(entry.row)
+    if ok then
       table.remove(state.pending, 1)
+    elseif retryable then
+      return err or "shared database is busy"
     else
-      entry.attempts = entry.attempts + 1
-      break
+      table.remove(state.pending, 1)
+      state.last_error = err or "failed to write a session row"
     end
   end
+  return nil
 end
 
 --- Open a session for the current activity if none is open.
@@ -138,7 +146,7 @@ local function close_session(now_ms)
   local closed = session.close(state.session, now_ms, config().idle_threshold_ms)
   state.session = nil
   if closed.ok then
-    state.pending[#state.pending + 1] = { row = closed.row, attempts = 0 }
+    state.pending[#state.pending + 1] = { row = closed.row }
   end
 end
 
@@ -182,6 +190,7 @@ function M.start(opts)
   state.session = nil
   state.pending = {}
   state.project_cache = {}
+  state.last_error = nil
   state.running = true
 
   if opts and opts.buffer and vim.api.nvim_buf_is_valid(opts.buffer) then
@@ -189,6 +198,15 @@ function M.start(opts)
   end
 
   events.start(handle_activity)
+
+  local augroup_id = vim.api.nvim_create_augroup("CodeTimeTrackerTracking", { clear = true })
+  state.augroup_id = augroup_id
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = augroup_id,
+    callback = function()
+      M.stop()
+    end,
+  })
 
   local timer = vim.uv.new_timer()
   state.timer = timer
@@ -206,7 +224,7 @@ function M.stop()
 
   local now_ms = vim.uv.now()
   close_session(now_ms)
-  flush_pending()
+  local pending_err = flush_pending()
 
   if state.timer then
     state.timer:stop()
@@ -214,18 +232,27 @@ function M.stop()
     state.timer = nil
   end
   events.stop()
+  if state.augroup_id then
+    pcall(vim.api.nvim_del_augroup_by_id, state.augroup_id)
+    state.augroup_id = nil
+  end
 
   if state.db then
     storage.connection.close(state.db)
     state.db = nil
   end
 
+  local err = pending_err or state.last_error
   state.running = false
   state.user_id = nil
   state.session = nil
   state.pending = {}
   state.project_cache = {}
+  state.last_error = nil
 
+  if err then
+    return { ok = false, err = err }
+  end
   return { ok = true }
 end
 

@@ -6,30 +6,11 @@
 local M = {}
 
 local connection = require "code_time_tracker.storage.connection"
+local uuid = require "code_time_tracker.uuid"
 
 ---@return string
 local function now_local()
   return os.date "%Y-%m-%dT%H:%M:%S"
-end
-
----@return string
-local function uuid_v4()
-  local bytes = { vim.uv.random(16):byte(1, 16) }
-  bytes[7] = bytes[7] % 16 + 0x40
-  bytes[9] = bytes[9] % 64 + 0x80
-  local hex = {}
-  for index = 1, 16 do
-    hex[index] = string.format("%02x", bytes[index])
-  end
-  return table.concat(hex, "", 1, 4)
-    .. "-"
-    .. table.concat(hex, "", 5, 6)
-    .. "-"
-    .. table.concat(hex, "", 7, 8)
-    .. "-"
-    .. table.concat(hex, "", 9, 10)
-    .. "-"
-    .. table.concat(hex, "", 11, 16)
 end
 
 --- Resolve the local user id, creating it only when the family database has none.
@@ -59,7 +40,7 @@ function M.resolve(db)
     return { ok = true, user_id = legacy_row.user_id }
   end
 
-  local fresh = uuid_v4()
+  local fresh = uuid.v4()
   local inserted = connection.execute(
     db,
     "INSERT OR IGNORE INTO app_user(user_id, created_at) VALUES (?, ?)",

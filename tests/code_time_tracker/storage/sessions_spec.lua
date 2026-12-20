@@ -103,7 +103,8 @@ describe("code_time_tracker.storage.sessions", function()
       "end_time",
     }
     for _, field in ipairs(required) do
-      for _, bad_value in ipairs { false, "" } do
+      local bad_values = field == "language" and { false } or { false, "" }
+      for _, bad_value in ipairs(bad_values) do
         local row = make_row()
         if bad_value == false then
           row[field] = nil
@@ -118,6 +119,29 @@ describe("code_time_tracker.storage.sessions", function()
     end
     local counted = connection.query(db, "SELECT COUNT(*) AS n FROM coding_sessions")
     assert.are.equal(0, counted.rows[1].n)
+  end)
+
+  it("shouldAcceptAnEmptyLanguage when a row is inserted", function()
+    local inserted = sessions.insert(db, make_row { language = "" })
+
+    assert.is_true(inserted.ok, inserted.err)
+    assert.are.equal(1, inserted.changes)
+    local listed = sessions.list(db)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
+    assert.are.equal("", listed.rows[1].language)
+  end)
+
+  it("shouldRejectANilLanguage when a row is inserted", function()
+    local row = make_row()
+    row.language = nil
+
+    local result = sessions.insert(db, row)
+
+    assert.is_false(result.ok)
+    assert.is_truthy(result.err)
+    assert.is_truthy(result.err:find("required field", 1, true))
+    assert.are.equal(0, #sessions.list(db).rows)
   end)
 
   it("shouldReturnOverlappingRows when listing a half-open range", function()
