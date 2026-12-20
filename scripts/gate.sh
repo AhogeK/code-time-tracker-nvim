@@ -50,10 +50,13 @@ fi
 # --- privacy scan -----------------------------------------------------------
 # Reports locations only; the matched text is never echoed back.
 scan_output="$(mktemp)"
-trap 'rm -f "$scan_output"' EXIT
+scan_error="$(mktemp)"
+trap 'rm -f "$scan_output" "$scan_error"' EXIT
 
 # Loopback addresses are not host locators, so 127.0.0.0/8 and 0.0.0.0 stay allowed.
-git ls-files -z | xargs -0 rg --no-heading --line-number --with-filename \
+# The IP pattern uses look-around, so ripgrep needs --pcre2; a scanner error must fail the
+# gate instead of silently passing.
+git ls-files -z | xargs -0 rg --pcre2 --no-heading --line-number --with-filename \
 	-e '/Users/[A-Za-z0-9._-]+/(Library|Desktop|Documents)' \
 	-e '/home/[A-Za-z0-9._-]+/' \
 	-e '(?<![\d.])(?!127\.|0\.0\.0\.0)([0-9]{1,3}\.){3}[0-9]{1,3}(?![\d.])' \
@@ -61,7 +64,11 @@ git ls-files -z | xargs -0 rg --no-heading --line-number --with-filename \
 	-e 'sk-[A-Za-z0-9]{20,}' \
 	-e 'Bearer [A-Za-z0-9._-]{20,}' \
 	-e 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.' \
-	2>/dev/null | cut -d: -f1 | sort -u >"$scan_output" || true
+	2>"$scan_error" | cut -d: -f1 | sort -u >"$scan_output" || true
+
+if [[ -s "$scan_error" ]]; then
+	fail "privacy scan could not run: $(head -n 1 "$scan_error")"
+fi
 
 if [[ -s "$scan_output" ]]; then
 	fail "privacy scan found $(wc -l <"$scan_output" | tr -d ' ') file(s) with a private pattern:"
