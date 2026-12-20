@@ -12,6 +12,7 @@
 local M = {}
 
 local defaults = require "code_time_tracker.config"
+local tracking = require "code_time_tracker.tracking"
 local version = require "code_time_tracker.version"
 
 --- The effective configuration after `setup()` ran.
@@ -24,7 +25,24 @@ M.config = vim.deepcopy(defaults)
 function M.setup(opts)
   M.config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
 
+  if M.config.tracking.enabled then
+    M.start_tracking()
+  end
+
   return M.config
+end
+
+--- Start tracking. Safe to call once.
+---@param opts? { buffer?: integer }
+---@return { ok: boolean, err?: string }
+function M.start_tracking(opts)
+  return tracking.start(opts)
+end
+
+--- Stop tracking and flush the open session.
+---@return { ok: boolean, err?: string }
+function M.stop_tracking()
+  return tracking.stop()
 end
 
 --- The plugin version, read from `lua/code_time_tracker/version.lua`.

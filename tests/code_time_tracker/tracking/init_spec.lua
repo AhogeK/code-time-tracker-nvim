@@ -1,0 +1,245 @@
+-- Tracking loop tests: session write-back, idle flush, public API and degraded storage.
+
+local tracker = require "code_time_tracker"
+local tracking = require "code_time_tracker.tracking"
+local storage = require "code_time_tracker.storage"
+local connection = require "code_time_tracker.storage.connection"
+local spec_dir = debug.getinfo(1, "S").source:sub(2):match "^(.*/)"
+local fixture = dofile(spec_dir .. "../storage/schema_fixture.lua")
+
+local created_buffers = {}
+
+local function make_buffer(file, filetype)
+  vim.cmd.edit(vim.fn.fnameescape(file))
+  local buf = vim.api.nvim_get_current_buf()
+  vim.bo[buf].filetype = filetype
+  created_buffers[#created_buffers + 1] = buf
+  return buf
+end
+
+local function wait_for_rows(db, expected)
+  vim.wait(2000, function()
+    local listed = storage.sessions.list(db)
+    return listed.ok and #listed.rows == expected
+  end, 10)
+  return storage.sessions.list(db)
+end
+
+describe("code_time_tracker.tracking", function()
+  local db
+  local path
+  local project_dir
+  local original_resolve
+  local resolve_calls = 0
+
+  before_each(function()
+    db, path = fixture.setup()
+    project_dir = fixture.directory() .. "/sample-project"
+    vim.fn.mkdir(project_dir .. "/.git", "p")
+    local file = assert(io.open(project_dir .. "/main.lua", "w"))
+    file:close()
+
+    tracker.setup {
+      database_path = path,
+      idle_threshold_ms = 50,
+      idle_check_interval_ms = 10,
+      busy_timeout_ms = 20,
+    }
+  end)
+
+  after_each(function()
+    tracking.stop()
+    if original_resolve then
+      storage.identity.resolve = original_resolve
+      original_resolve = nil
+    end
+    for _, buf in ipairs(created_buffers) do
+      if vim.api.nvim_buf_is_valid(buf) then
+        vim.api.nvim_buf_delete(buf, { force = true })
+      end
+    end
+    created_buffers = {}
+    tracker.setup()
+    fixture.cleanup(db, path)
+  end)
+
+  it("shouldWriteOneRow when an edit, a buffer switch and idle happen", function()
+    local buf_a = make_buffer(project_dir .. "/main.lua", "lua")
+    local buf_b = make_buffer(project_dir .. "/other.lua", "python")
+    vim.api.nvim_set_current_buf(buf_a)
+
+    local started = tracking.start()
+    assert.is_true(started.ok, started.err)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    vim.api.nvim_set_current_buf(buf_b)
+
+    assert.is_truthy(tracking.current())
+    local listed = wait_for_rows(db, 1)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
+
+    local row = listed.rows[1]
+    assert.are.equal("lua", row.language)
+    assert.are.equal("sample-project", row.project_name)
+    assert.are.equal(0, row.is_synced)
+    assert.is_string(row.user_id)
+    assert.is_true(#row.user_id > 0)
+    assert.matches(
+      "^%x%x%x%x%x%x%x%x%-%x%x%x%x%-4%x%x%x%-[89ab]%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$",
+      row.session_uuid
+    )
+    assert.matches("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d$", row.start_time)
+    assert.matches("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d$", row.end_time)
+    assert.is_nil(tracking.current())
+  end)
+
+  it("shouldRecord the Neovim ide name and version when a session is written", function()
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    tracking.stop()
+
+    local listed = storage.sessions.list(db)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
+    local row = listed.rows[1]
+    local v = vim.version()
+    assert.are.equal("Neovim", row.ide_name)
+    assert.are.equal(string.format("%d.%d.%d", v.major, v.minor, v.patch), row.ide_version)
+  end)
+
+  it("shouldKeep the raw filetype and buffer directory when no git root exists", function()
+    local plain_dir = fixture.directory() .. "/plain-dir"
+    vim.fn.mkdir(plain_dir, "p")
+    local file = assert(io.open(plain_dir .. "/script.unknown", "w"))
+    file:close()
+    make_buffer(plain_dir .. "/script.unknown", "unknownlang")
+    assert.is_true(tracking.start().ok)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    tracking.stop()
+
+    local listed = storage.sessions.list(db)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
+    assert.are.equal("unknownlang", listed.rows[1].language)
+    assert.are.equal("plain-dir", listed.rows[1].project_name)
+  end)
+
+  it("shouldFlush the open session when M.stop is called", function()
+    tracker.setup {
+      database_path = path,
+      idle_threshold_ms = 60000,
+      idle_check_interval_ms = 5000,
+      busy_timeout_ms = 20,
+    }
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_truthy(tracking.current())
+
+    local stopped = tracking.stop()
+    assert.is_true(stopped.ok)
+
+    assert.is_nil(tracking.current())
+    local listed = storage.sessions.list(db)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
+    assert.are.equal("lua", listed.rows[1].language)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_nil(tracking.current())
+  end)
+
+  it("shouldReportFailure when the shared database is unavailable", function()
+    local missing = fixture.directory() .. "/missing.db"
+    tracker.setup {
+      database_path = missing,
+      idle_threshold_ms = 50,
+      idle_check_interval_ms = 10,
+      busy_timeout_ms = 20,
+    }
+
+    local started = tracking.start()
+    assert.is_false(started.ok)
+    assert.is_string(started.err)
+    assert.is_true(#started.err > 0)
+    assert.is_nil(tracking.current())
+    assert.is_nil(vim.uv.fs_stat(missing))
+
+    assert.is_true(tracking.stop().ok)
+  end)
+
+  it("shouldReportFailure and not retry when the shared database is busy", function()
+    original_resolve = storage.identity.resolve
+    resolve_calls = 0
+    storage.identity.resolve = function(...)
+      resolve_calls = resolve_calls + 1
+      return original_resolve(...)
+    end
+    local locked = connection.execute(db, "BEGIN EXCLUSIVE")
+    assert.is_true(locked.ok, locked.err)
+
+    local started = tracking.start()
+    connection.execute(db, "ROLLBACK")
+
+    assert.is_false(started.ok)
+    assert.is_string(started.err)
+    local message = started.err:lower()
+    assert.is_truthy(message:find("busy", 1, true) or message:find("locked", 1, true))
+    assert.are.equal(1, resolve_calls)
+    assert.is_nil(tracking.current())
+
+    local retried = vim.wait(100, function()
+      return resolve_calls > 1
+    end, 5)
+    assert.is_false(retried)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.are.equal(1, resolve_calls)
+    assert.are.equal(0, #storage.sessions.list(db).rows)
+  end)
+
+  it("shouldBeSafe when M.stop is called twice", function()
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    tracking.start()
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+
+    assert.is_true(tracking.stop().ok)
+    assert.has_no.errors(function()
+      tracking.stop()
+    end)
+    assert.are.equal(1, #storage.sessions.list(db).rows)
+  end)
+
+  it("shouldStartTrackingOnly when tracking is enabled in setup", function()
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+
+    tracker.setup {
+      database_path = path,
+      tracking = { enabled = false },
+      idle_threshold_ms = 50,
+      idle_check_interval_ms = 10,
+    }
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_nil(tracking.current())
+
+    tracker.setup {
+      database_path = path,
+      tracking = { enabled = true },
+      idle_threshold_ms = 50,
+      idle_check_interval_ms = 10,
+    }
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_truthy(tracking.current())
+
+    assert.is_true(tracker.stop_tracking().ok)
+    assert.is_nil(tracking.current())
+  end)
+end)

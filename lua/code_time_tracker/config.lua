@@ -15,9 +15,19 @@ local function default_database_path()
   return vim.fn.expand "~" .. "/.config/code-time-tracker/coding_data.db"
 end
 
---- Idle time in milliseconds after which the current session is closed.
+--- Idle time in milliseconds after which the current session is closed. The
+--- default matches the JetBrains and VS Code clients.
 ---@type integer
-M.idle_threshold_ms = 5 * 60 * 1000
+M.idle_threshold_ms = 60 * 1000
+
+--- Idle check interval in milliseconds. The family checks every 5 seconds.
+---@type integer
+M.idle_check_interval_ms = 5 * 1000
+
+--- Tracking settings.
+---@class CodeTimeTrackerTrackingConfig
+---@field enabled boolean Whether tracking starts automatically inside setup().
+M.tracking = { enabled = false }
 
 --- Where the shared session database lives. The schema is owned by the JetBrains
 --- plugin; this plugin only reads and writes rows.
