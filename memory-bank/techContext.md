@@ -29,13 +29,18 @@
 | API key 存放 | 本机 gitignored 文件，权限 0600；不进配置、不进日志 | Neovim 无 SecretStorage；待用户确认具体路径 |
 | 分支模型 | `develop` 集成 + `master` 只收非 AI 内容 | 与家族其他仓库一致 |
 
-## 待决（需要用户裁决或一手证据）
+## 已决（2026-12-21 补充）
 
-| 主题 | 问题 | 阻塞在哪 |
+| 主题 | 结论 | 依据 |
 | --- | --- | --- |
-| API key 文件位置 | 用 `stdpath("data")/code-time-tracker/credentials.json`（0600）还是 `stdpath("config")`？前者随缓存清理，后者随配置备份 | 用户偏好；影响安全说明与文档 |
-| 状态栏呈现 | 直接内嵌时间字符串，还是提供 `statusline()` 组件让用户自行拼装？ | 用户偏好；影响 UI 阶段 |
-| 汇总界面形态 | 命令输出纯文本表格，还是写入 scratch buffer？ | 用户偏好；影响 UI 阶段 |
-| 分发渠道 | GitHub Release 源码包、Neovim 插件目录，还是 luarocks？ | 首个公开版本前决定 |
-| 最低 Neovim 版本 | 0.10 是否过严（是否要支持 0.9） | 用户设备矩阵；影响 `vim.fs` 等 API 用法 |
-| 词表刷新流程 | 服务端升版本时，本仓库副本如何同步与校验 | 与 JetBrains 端保持同一做法（测试钉住 hash） |
+| SQLite 访问层 | LuaJIT FFI 直连系统 `libsqlite3`；候选库名含 `sqlite3`/`libsqlite3.dylib`/`libsqlite3.so.0`/`winsqlite3.dll`；永不 `SQLITE_OPEN_CREATE` | 运行期零依赖硬要求；本机实测 `ffi.load("sqlite3")` 通过；`vim.curl` 在 0.13 为 nil |
+| 连接与线程模型 | 主线程 + 有界 busy timeout（默认 1000 ms）；BUSY 归类可重试但存储层不自动重试 | FFI 句柄不能跨 `uv` worker；短事务 |
+| 本地 `user_id` / `deviceId` | 读 `app_user` → 读 `coding_sessions` → UUIDv4 写 `app_user`；`deviceId` 用同一安装 id | JetBrains `DatabaseManager.kt:44-63`、VS Code `repositories.ts:181-208` |
+| 空闲阈值 | 60 s；检查间隔 5 s；`end_time = last_activity + threshold` | JetBrains `TimeTrackerService.kt:38-39,166` |
+| API key 文件位置 | `stdpath("data")/code-time-tracker/credentials.json`，权限 0600 | 配置目录容易被 dotfiles 仓库/备份带走 |
+| 状态栏呈现 | 提供 `require("code_time_tracker").statusline()` 组件字符串，不改写用户 `statusline` | 非侵入、可与其他状态栏插件组合 |
+| 汇总界面形态 | `:CodeTimeTracker` 打开只读 scratch buffer | 可滚动、可关闭，测试可在 headless 验证 |
+| 分发渠道 | GitHub Release 源码包（`make package` 产物）；暂不上插件目录 | 首个公开版本前 |
+| 最低 Neovim 版本 | 维持 0.10 | `vim.fs.joinpath` / `vim.fs.root` 等 API |
+| 词表刷新流程 | `make vocabulary` 复制服务端副本并打印大小与 sha256；测试钉住 hash | 与 JetBrains/VS Code 端同一做法 |
+| 同步 HTTP 传输 | `sync/http.lua` seam，默认 `vim.system` 调系统 `curl`；测试注入假传输 | `vim.curl` 不存在，手写 TLS 客户端风险过大 |
