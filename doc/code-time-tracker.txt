@@ -118,12 +118,17 @@ The commands are registered when the plugin loads and by `setup()`.
 
                                                     *:CodeTimeTracker*
 :CodeTimeTracker
-    Open the read-only summary scratch buffer. It shows today, this week,
-    this month, this year, the total, the top languages, the top projects
-    and the sync state. The buffer has `buftype=nofile`,
-    `bufhidden=wipe`, `swapfile=false`, `filetype=code-time-tracker-summary`
-    and the window is titled "Code Time Tracker Summary".
-    Press `q` or `<C-w>` to close it.
+    Open the read-only summary scratch buffer. The window is titled
+    "Code Time Tracker Statistics" in the winbar and the content shows, in
+    order: Summary (Today, Daily Avg, This Week, This Month, This Year and
+    Total in compact durations), Yearly Coding Activity (total active days,
+    max and current streaks, and a 14-day sparkline line
+    "Last 14 days (max ...)" labelled with its maximum), Languages, Projects
+    (name, percent, compact duration and an adaptive bar) and Sync. An empty
+    history shows "No coding activity recorded yet"; an unreadable database
+    shows "Statistics unavailable" with an actionable hint. The buffer has
+    `buftype=nofile`, `bufhidden=wipe`, `swapfile=false`,
+    `filetype=code-time-tracker-summary`. Press `q` or `<C-w>` to close it.
 
 :CodeTimeTracker sync
     Run one sync round and report the result. When sync is not configured
@@ -149,11 +154,13 @@ every redraw and never touches the database: a cached value is refreshed on
 a 30-second timer and whenever a session is written.
 
 The component shows the tracked time for `statusline.scope` ("total",
-"today", "week", "month" or "year") in a compact duration form: `0m`, `45m`,
-`3h25m`, `2d3h`. When `statusline.enabled` is false it returns an empty
-string. When the shared database is unavailable it shows the distinct
-marker `⏱?` instead of `0m`, so an empty history is never confused with a
-broken database.
+"today", "week", "month" or "year") in the family text format
+`<label>: HH:mm:ss`, using the labels `Total`, `Today`, `This Week`,
+`This Month` and `This Year` — for example `Today: 01:30:00`. The clock
+has a fixed width and hours never roll into days. When `statusline.enabled`
+is false it returns an empty string. When the shared database is unavailable
+it shows `Code Time Tracker: unavailable`, so an empty history is never
+confused with a broken database.
 
 ==============================================================================
 7. FAMILY                                             *code-time-tracker-family*
