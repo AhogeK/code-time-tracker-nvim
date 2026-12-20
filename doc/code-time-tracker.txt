@@ -16,8 +16,8 @@ Code Time Tracker records how long you code and turns it into private, local
 analytics. It is the third client of the Code Time Tracker family and shares
 one coding history with the JetBrains plugin and the VS Code extension.
 
-This plugin is under development. The skeleton provides the entry point and the
-configuration; tracking, statistics, sync and the statusline are not
+This plugin is under development. It records sessions from editor activity
+when tracking is enabled; statistics, sync and the statusline are not
 implemented yet.
 
 ==============================================================================
@@ -39,6 +39,25 @@ setup({opts})
 >lua
     require("code_time_tracker").setup()
 <
+
+Tracking is opt-in: set `tracking.enabled = true` in {opts}, or call
+`start_tracking()` yourself.
+
+                                                  *code_time_tracker.start_tracking()*
+start_tracking({opts})
+
+    Start tracking: open the shared database, resolve the local user id and
+    listen for editor activity. {opts} may carry a `buffer` number.
+    Returns `{ ok = boolean, err = string? }`. Safe to call once.
+
+                                                   *code_time_tracker.stop_tracking()*
+stop_tracking()
+
+    Stop tracking, flush the open session to the shared database, stop the
+    idle timer and the activity listener and close the storage connection.
+    Returns `{ ok = boolean, err = string? }`; `ok` is false when a pending
+    row could not be written. An open session is also flushed automatically
+    on `VimLeavePre` when Neovim quits.
 
 ==============================================================================
 4. CONFIGURATION                           *code-time-tracker-configuration*

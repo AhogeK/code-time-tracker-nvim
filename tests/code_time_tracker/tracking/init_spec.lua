@@ -129,6 +129,79 @@ describe("code_time_tracker.tracking", function()
     assert.are.equal("plain-dir", listed.rows[1].project_name)
   end)
 
+  it("shouldFlush the open session when VimLeavePre fires", function()
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_truthy(tracking.current())
+
+    vim.api.nvim_exec_autocmds("VimLeavePre", { pattern = "*" })
+
+    assert.is_nil(tracking.current())
+    local listed = storage.sessions.list(db)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
+    assert.has_no.errors(function()
+      vim.api.nvim_exec_autocmds("VimLeavePre", { pattern = "*" })
+    end)
+    assert.are.equal(1, #storage.sessions.list(db).rows)
+  end)
+
+  it("shouldKeepAnEmptyFiletype when a session is written", function()
+    local buf = make_buffer(project_dir .. "/no-ft", "")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    tracking.stop()
+
+    local listed = storage.sessions.list(db)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
+    assert.are.equal("", listed.rows[1].language)
+  end)
+
+  it("shouldKeep a busy row past three ticks and write it once the lock clears", function()
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+
+    local locked = connection.execute(db, "BEGIN EXCLUSIVE")
+    assert.is_true(locked.ok, locked.err)
+    vim.wait(120, function()
+      return false
+    end, 5)
+    assert.is_nil(tracking.current())
+    assert.are.equal(0, #storage.sessions.list(db).rows)
+
+    connection.execute(db, "ROLLBACK")
+    local listed = wait_for_rows(db, 1)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
+    assert.are.equal("lua", listed.rows[1].language)
+  end)
+
+  it("shouldReportFailure when M.stop cannot write a busy database", function()
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+
+    local locked = connection.execute(db, "BEGIN EXCLUSIVE")
+    assert.is_true(locked.ok, locked.err)
+    local stopped = tracking.stop()
+    connection.execute(db, "ROLLBACK")
+
+    assert.is_false(stopped.ok)
+    assert.is_string(stopped.err)
+    assert.is_true(#stopped.err > 0)
+    assert.is_nil(tracking.current())
+    assert.are.equal(0, #storage.sessions.list(db).rows)
+  end)
+
   it("shouldFlush the open session when M.stop is called", function()
     tracker.setup {
       database_path = path,
