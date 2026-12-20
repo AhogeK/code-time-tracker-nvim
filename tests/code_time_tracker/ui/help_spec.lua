@@ -110,4 +110,28 @@ describe("code_time_tracker help", function()
     assert.truthy(content:find("statusline()", 1, true))
     assert.truthy(content:find("⏱?", 1, true))
   end)
+
+  it("shouldEvaluateTheDocumentedStatuslineSnippet without error", function()
+    local content = read_doc()
+    local snippet = content:match "set statusline=([^\n]+)"
+    assert.truthy(snippet, "the help file has no statusline wiring snippet")
+    snippet = snippet:gsub("%s+$", "")
+
+    local readme_file = assert(io.open(spec_dir .. "../../../README.md", "rb"))
+    local readme = readme_file:read "*a"
+    readme_file:close()
+    local readme_snippet = readme:match "set statusline=([^\n]+)"
+    assert.are.equal(snippet, (readme_snippet or ""):gsub("%s+$", ""))
+
+    local original = vim.o.statusline
+    vim.cmd "let v:errmsg = ''"
+    vim.cmd("set statusline=" .. snippet)
+    local ok, result = pcall(vim.api.nvim_eval_statusline, vim.o.statusline, {})
+    local errmsg = vim.v.errmsg
+    vim.o.statusline = original
+
+    assert.is_true(ok)
+    assert.are.equal("", errmsg)
+    assert.truthy(type(result) == "table" and #result.str > 0)
+  end)
 end)

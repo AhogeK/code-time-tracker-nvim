@@ -74,13 +74,13 @@ require("code_time_tracker").setup()
 The plugin never rewrites your `statusline` option. Add the component yourself:
 
 ```vim
-set statusline=%{v:lua.require('code_time_tracker').statusline()}%{%v:ln%}\ %f
+set statusline=%{v:lua.require('code_time_tracker').statusline()}\ %l:%c\ %f
 ```
 
 The component shows the tracked time for `statusline.scope` (`total`, `today`, `week`, `month` or
 `year`) as compact plain text, such as `0m`, `45m`, `3h25m` or `2d3h`. It is evaluated on every
-redraw from a cached value refreshed every 30 seconds and never touches the database; when the
-shared database is unavailable it shows `⏱?` instead of `0m`.
+redraw from a cached value refreshed every 30 seconds and whenever a session is written, and
+never touches the database; when the shared database is unavailable it shows `⏱?` instead of `0m`.
 
 ## Commands
 

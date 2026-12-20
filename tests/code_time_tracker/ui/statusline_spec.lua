@@ -129,4 +129,23 @@ describe("code_time_tracker.ui.statusline", function()
     assert.is_true(statusline.stop().ok)
     assert.is_true(statusline.stop().ok)
   end)
+
+  it("shouldRefresh when a session is written", function()
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    local today = 30 * 60
+    stats.summary = function()
+      return { today = today, week = today, month = today, year = today, total = today }
+    end
+    statusline.refresh()
+    assert.are.equal("⏱ 30m", statusline.component())
+
+    today = 60 * 60
+    vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionWritten" })
+    assert.are.equal("⏱ 1h0m", statusline.component())
+
+    statusline.stop()
+    today = 2 * 60 * 60
+    vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionWritten" })
+    assert.are.equal("⏱ 1h0m", statusline.component())
+  end)
 end)

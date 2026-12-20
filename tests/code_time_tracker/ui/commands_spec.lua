@@ -204,4 +204,33 @@ describe("code_time_tracker.ui.commands", function()
 
     assert.are.equal(first_content, second_content)
   end)
+
+  it("shouldRefreshTheStatusline when sync succeeds", function()
+    local statusline = require "code_time_tracker.ui.statusline"
+    local original_refresh = statusline.refresh
+    local calls = 0
+    statusline.refresh = function()
+      calls = calls + 1
+      return { ok = true, text = "" }
+    end
+    sync.enabled = function()
+      return true
+    end
+    sync.sync_once = function()
+      return { ok = true, pulled = 2, pushed = 3 }
+    end
+
+    local ok, err = pcall(function()
+      local output = capture_notify(function()
+        local outcome = commands.run_sync()
+        assert.is_true(outcome.ok)
+      end)
+      assert.truthy(calls >= 1)
+      assert.truthy(output:find("pulled 2", 1, true))
+    end)
+    statusline.refresh = original_refresh
+    if not ok then
+      error(err)
+    end
+  end)
 end)
