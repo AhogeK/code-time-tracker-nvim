@@ -97,11 +97,28 @@ describe("code_time_tracker.ui.commands", function()
     assert.are.equal(" Code Time Tracker Statistics ", vim.wo.winbar)
 
     local content = table.concat(lines, "\n")
-    assert.truthy(content:find("Today", 1, true))
-    assert.truthy(content:find("Week", 1, true))
-    assert.truthy(content:find("Month", 1, true))
-    assert.truthy(content:find("Year", 1, true))
-    assert.truthy(content:find("Total", 1, true))
+    assert.is_nil(content:find("Code Time Tracker Statistics", 1, true))
+    for _, section in ipairs {
+      "Summary",
+      "Today",
+      "Daily Avg",
+      "This Week",
+      "This Month",
+      "This Year",
+      "Total",
+      "Yearly Coding Activity",
+      "Languages",
+      "Projects",
+      "Sync",
+    } do
+      assert.truthy(content:find(section, 1, true), "missing section label: " .. section)
+    end
+    assert.truthy(content:find("30m 0s", 1, true))
+    assert.truthy(
+      content:find("Total Active Days: 1 · Max Streak: 1 day · Current Streak: 1 day", 1, true)
+    )
+    assert.truthy(content:find("Last 14 days (max 30m 0s):  ", 1, true))
+    assert.truthy(content:find("Sync is disabled.", 1, true))
   end)
 
   it("shouldListTopLanguagesAndProjects when sessions exist", function()
