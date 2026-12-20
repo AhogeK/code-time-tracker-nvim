@@ -7,6 +7,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - Unreleased
+
+Adds the tracking layer: editor activity opens and extends sessions, an idle timer writes them to
+the shared database, and the public start/stop API flushes the open session on shutdown. Tracking
+is opt-in through `setup()`.
+
+### Added
+
+- The tracking write-back loop: activity events, a 5 s idle check, one row per session and a
+  graceful degradation when the shared database is missing or busy.
+- `idle_check_interval_ms` and `tracking.enabled` configuration options, and the
+  family-compatible 60 s `idle_threshold_ms` default.
+- Public `start_tracking()` and `stop_tracking()` functions.
+
 ## [0.2.0] - Unreleased
 
 Adds the shared-database storage layer: SQLite access through LuaJIT's FFI with a busy timeout and
