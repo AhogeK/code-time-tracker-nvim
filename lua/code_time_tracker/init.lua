@@ -14,6 +14,7 @@ local M = {}
 local defaults = require "code_time_tracker.config"
 local tracking = require "code_time_tracker.tracking"
 local version = require "code_time_tracker.version"
+local statusline = require "code_time_tracker.ui.statusline"
 
 --- The effective configuration after `setup()` ran.
 ---@type CodeTimeTrackerConfig
@@ -25,11 +26,26 @@ M.config = vim.deepcopy(defaults)
 function M.setup(opts)
   M.config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
 
+  require("code_time_tracker.ui.commands").setup()
+  statusline.refresh()
+  statusline.start()
+
   if M.config.tracking.enabled then
     M.start_tracking()
   end
 
   return M.config
+end
+
+--- The statusline component string.
+---
+--- Add it to your statusline yourself; the plugin never rewrites the
+--- `statusline` option. Returns `""` when the component is disabled and a
+--- distinct marker when the shared database is unavailable. See
+--- `ui/statusline.lua`.
+---@return string
+function M.statusline()
+  return statusline.component()
 end
 
 --- Start tracking. Safe to call once.
