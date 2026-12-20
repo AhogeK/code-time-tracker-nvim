@@ -48,7 +48,13 @@ end
 function M.insert(db, row)
   for _, field in ipairs(REQUIRED_FIELDS) do
     local value = row[field]
-    if type(value) ~= "string" or value == "" then
+    local valid
+    if field == "language" then
+      valid = type(value) == "string"
+    else
+      valid = type(value) == "string" and value ~= ""
+    end
+    if not valid then
       return { ok = false, err = "missing required field: " .. field }
     end
   end
