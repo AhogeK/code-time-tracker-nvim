@@ -3,9 +3,11 @@
 Automatic coding-time tracking and private, local analytics for Neovim — part of the
 **Code Time Tracker** family, which shares one coding history across editors.
 
-**Status:** `v0.3.0` — under development. This version contains the shared-database storage layer
-and the tracking layer that records sessions from editor activity; statistics, sync, the
-statusline and a published package are still ahead.
+**Status:** `v0.4.0` — under development. This version contains the shared-database storage layer,
+the tracking layer that records sessions from editor activity, and the local statistics layer
+that aggregates sessions into the summary, heatmap, streak, time-of-day, week-hour, language,
+project, hourly and weekday dimensions; sync, the statusline and a published package are still
+ahead.
 
 ## The family
 
