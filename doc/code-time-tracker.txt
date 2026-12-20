@@ -187,6 +187,19 @@ To customise a group, define it before or after `setup()`:
 The statusline component is plain text, so it inherits whatever highlight
 the surrounding statusline expression uses.
 
+UI plugin compatibility:
+- The statusline component contains no `%` items, newlines or escape
+  sequences and the plugin never rewrites `statusline`, so it composes with
+  lualine, mini.statusline, heirline, airline and dropbar statusline.
+- Commands report through `vim.notify()`, so noice.nvim, nvim-notify, the
+  snacks notifier and fidget display them like any other message.
+- The summary scratch buffer is unlisted (`buflisted = false`,
+  `buftype = nofile`), so bufferline, tabline and buffer switchers do not
+  list it.
+- The window bar uses the `winbar` option of the summary window only; a
+  winbar plugin (dropbar.nvim, barbecue) may replace it without breakage.
+- Keymaps are buffer-local (`q`, `<C-w>`); no global mapping is created.
+
 ==============================================================================
 8. FAMILY                                             *code-time-tracker-family*
 
