@@ -5,11 +5,11 @@
 
 ## Current Status
 
-- **阶段**：M0–M5 全部完成并交付 master（存储 → 采集 → 统计 → 同步 → UI）。计划内的功能阶段全部落地。
-- **版本**：`0.6.0`（`lua/code_time_tracker/version.lua`）；**未发布**，无 tag / Release。
-- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#5 均为 rebase 合并）。
+- **阶段**：M0–M6 全部完成并交付 master（存储 → 采集 → 统计 → 同步 → UI → UI 家族对齐与主题兼容）。
+- **版本**：`0.7.0`（`lua/code_time_tracker/version.lua`）；**未发布**，无 tag / Release。
+- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#6 均为 rebase 合并）。
 - **验证**：`make gate` 通过（worktree guard、版本门、PCRE2 隐私扫描、`stylua --check`、`selene`、
-  headless 测试 203 项 / 25 spec 文件）。`make package` + `make verify-package` 通过（46 项，
+  headless 测试 216 项 / 26 spec 文件）。`make package` + `make verify-package` 通过（46 项，
   产物确定性：`gzip -n -9`）。隐私扫描必须带 `--pcre2` 且扫描器报错即失败；
   测试在沙箱 HOME 下运行（`scripts/gate.sh`），避免用户 IDE 并发写共享库造成的假阳性。
 - **产品代码现状**：
@@ -29,6 +29,9 @@
   - 配置：`idle_threshold_ms = 60000`、`idle_check_interval_ms = 5000`、`busy_timeout_ms = 1000`、
     `tracking.enabled = false`。
   - 公开 API：`setup()`、`start_tracking()`、`stop_tracking()`。
+  - `ui/highlights.lua`：`CodeTimeTracker{Title,Label,Bar,BarEmpty,Sparkline}` 只声明
+    `link` 到标准组 + `default = true`，`ColorScheme` 时重应用；汇总缓冲区的 extmark 高亮；
+    不写死任何颜色。状态栏保持纯文本。
 
 ## 领域索引
 
@@ -91,6 +94,36 @@
   - pull 必须带 `replayFromChangeId`，否则 apply 失败会永久丢页；
   - 拉取行不得把安装 id 写进 `owner_user_id`（那是服务端账号 id）；
   - 同步回合要先注册设备。
+
+## [2026-12-21] 0.7.0 UI 家族对齐 + 主题兼容
+
+- **做了什么**：
+  - 状态栏改为家族 `<label>: HH:mm:ss`（`Today: 01:30:00`），汇总改为家族布局：Summary（含 Daily Avg）、
+    Yearly Coding Activity + 14 天 sparkline（零值日 `·` 基线）、自适应 `█`/`░` 条形、Sync；
+    分屏高度按内容（含 winbar 一行），60 列下副标题按 ` · ` 分段换行，时长 >10 字符时列宽按实际串计算。
+  - **主题兼容**（用户要求）：`ui/highlights.lua` 声明 5 个 `CodeTimeTracker*` 组，全部
+    `{ link = 标准组, default = true }`，在 `ColorScheme` autocmd（augroup
+    `CodeTimeTrackerHighlights`）重应用；汇总缓冲区打 extmark；`doc/` 新增 HIGHLIGHTS 节；
+    README 加 Highlights and themes。研究与方案见 `briefs/ui-theme-compatibility.md`。
+  - 验收：远端 Mac（nvim 0.12.6，`mac-bridge` 远程桌面截图 + tmux 捕获）在 tokyonight（深）与
+    catppuccin latte（浅）下运行 `:CodeTimeTracker` 并审图；标签解析为 tokyonight `Comment`
+    `#636da6`、条形为 `Identifier`；`make test` 远端 nvim 0.12.6 216 项全过 / 本地 0.13.0 216 项全过。
+  - PR #6 已 rebase 合并到 master（`acf5739`，2026-12-21）；逻辑与规范两位独立 reviewer 复审均 APPROVE；
+    合并后 master 上重新跑 `make gate` 通过、无 tag。
+- **踩过的坑（已写入规则）**：
+  - 远端测试/真机验证优先用 `~/.local/share/agent-remote-bridge/mac-bridge`（`check` / `screenshot` /
+    `click` / `key` / `paste`），可截图和控制远端桌面；`brew` PATH 不在非交互 SSH 里，需显式 `export PATH`。
+  - `tmux send-keys` 整串输入可能被 shell/nvim 争抢进入 INSERT；用 `nvim -c CodeTimeTracker` 启动，
+    或分步 `send-keys`，更稳。
+  - 远端 `.tests` 若是悬空符号链接会让 `make test` 缺依赖；tar 传 plenary 或重链。
+  - 远端 nvim 0.12.6 与本地 0.13.0 都要跑 `make test`。
+  - `nvim_get_hl` 签名是 `(ns_id, { name = ..., link = true })`，不是三参。
+  - 汇总分屏 `nvim_win_set_height` 不包含 winbar，需 `content_height + 1`。
+  - `nvim_set_hl(..., { default = true })` 对「已清空的组」无效（空定义会挡住 default link）：
+    `apply()` 需先查组是否已定义——已定义用 `default = true`（用户/主题优先），未定义用 `default = false` 强制恢复；
+    `:colorscheme` 会保留旧的 default link，所以测试必须清空组再触发 `ColorScheme` 才能抓住回归。
+  - Lua 模式字符类 `[█░]` 按字节匹配，会命中 CJK/破折号等 UTF-8 续字节 → 多字节文本定位一律用 plain search。
+  - `apply_summary_highlights` 的列偏移是字节数：`█`/`░` 各 3 字节、sparkline 字符 2–3 字节。
 
 ## [2026-12-21] M5 UI + 发布准备交付（计划内功能阶段全部完成）
 

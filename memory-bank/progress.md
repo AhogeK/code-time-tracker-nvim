@@ -12,6 +12,7 @@
 | M3 本地统计 | ✅ 完成 (2026-12-21) | PR #3 → master `6edf2da`；版本 0.4.0；`stats/{period,aggregate,language_display,init}` + 仓库自带 fixture；merged/raw 双语义；`make gate` 通过 |
 | M4 同步（ctt-server push/pull） | ✅ 完成 (2026-12-21) | PR #4 → master `ab703f3`；版本 0.5.0；`credentials` + `sync/{http,device,client,conflict,errors,time,init}`；curl seam、500/批 push、游标 pull + replayFromChangeId、冲突优先级、设备注册；`make gate` 通过 |
 | M5 UI（状态栏 + 汇总命令 + 帮助） | ✅ 完成 (2026-12-21) | PR #5 → master `029e51c`；版本 0.6.0；`ui/{init,statusline,commands}` + `plugin/code_time_tracker.lua` + 帮助/README/`verify-package` 校验 + 13 项真实 Neovim 表面验收（截图）；`make gate` / `make package` / `make verify-package` 通过 |
+| M6 UI 家族对齐 + 主题兼容（0.7.0） | ✅ 完成 (2026-12-21) | PR #6 → master `acf5739`；版本 0.7.0；状态栏家族文本、汇总 sparkline/条形/分屏自适应、`ui/highlights.lua` 标准组链接 + `ColorScheme` 重应用、UI 插件兼容说明；远端 Mac nvim 0.12.6 真机 tokyonight/catppuccin 截图验收；216 测试 / 26 spec；逻辑 + 规范双评审 APPROVE |
 
 ## 阶段顺序说明
 
