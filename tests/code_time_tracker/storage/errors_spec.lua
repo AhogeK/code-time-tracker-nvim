@@ -40,6 +40,7 @@ describe("code_time_tracker.storage.errors", function()
   end)
 
   it("shouldReturnBusyOnce when the database is locked by another connection", function()
+    local ffi = require "ffi"
     local db, path = fixture.setup()
     local other_result = connection.open { path = path, busy_timeout_ms = 50 }
     assert.is_true(other_result.ok, other_result.err)
@@ -50,16 +51,37 @@ describe("code_time_tracker.storage.errors", function()
     local locked = connection.execute(other, "BEGIN EXCLUSIVE")
     assert.is_true(locked.ok, locked.err)
 
-    local calls = 0
-    local function counted_execute(...)
-      calls = calls + 1
-      return connection.execute(...)
+    local counts = { prepare = 0, step = 0 }
+    local real_load = ffi.load
+    ffi.load = function(name)
+      local real = real_load(name)
+      local proxy = {}
+      setmetatable(proxy, {
+        __index = function(_, key)
+          if key == "sqlite3_prepare_v2" or key == "sqlite3_step" then
+            local counter = key == "sqlite3_prepare_v2" and "prepare" or "step"
+            return function(...)
+              counts[counter] = counts[counter] + 1
+              return real[key](...)
+            end
+          end
+          return real[key]
+        end,
+      })
+      return proxy
     end
-    local result = counted_execute(
+
+    local previous_module = package.loaded["code_time_tracker.storage.connection"]
+    package.loaded["code_time_tracker.storage.connection"] = nil
+    local fresh_connection = require "code_time_tracker.storage.connection"
+    package.loaded["code_time_tracker.storage.connection"] = previous_module
+
+    local result = fresh_connection.execute(
       db,
       "INSERT INTO app_user(user_id, created_at) VALUES (?, ?)",
       { "user", "2026-01-01T00:00:00" }
     )
+    ffi.load = real_load
 
     connection.execute(other, "ROLLBACK")
     connection.close(other)
@@ -69,6 +91,8 @@ describe("code_time_tracker.storage.errors", function()
     assert.is_number(result.code)
     assert.is_true(errors.is_busy(result.code))
     assert.are.equal(errors.RETRYABLE, errors.classify(result.code))
-    assert.are.equal(1, calls)
+    assert.are.equal(1, counts.prepare)
+    assert.is_true(counts.step <= 1)
+    assert.is_true(counts.prepare + counts.step >= 1)
   end)
 end)
