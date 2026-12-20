@@ -76,15 +76,35 @@ local function default_offset_at(epoch)
   return sign * (hours * 3600 + minutes * 60)
 end
 
---- Parse `YYYY-MM-DDTHH:MM:SS` into local-as-UTC epoch seconds.
+--- Parse a stored local timestamp into local-as-UTC epoch seconds.
+---
+--- Accepts the family's `ISO_LOCAL_DATE_TIME` forms:
+--- `YYYY-MM-DDTHH:MM:SS`, `YYYY-MM-DDTHH:MM:SS.ffffff` (fractional seconds
+--- are truncated to the second) and `YYYY-MM-DDTHH:MM` (seconds omitted when
+--- zero), matching `stats/period.lua`.
 ---@param value string
 ---@return integer?
 local function parse_local(value)
   if type(value) ~= "string" then
     return nil
   end
-  local y, m, d, hh, mm, ss = value:match "^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):(%d%d)$"
+  local date_part, time_part = value:match "^(%d%d%d%d%-%d%d%-%d%d)T(.*)$"
+  if not date_part then
+    return nil
+  end
+  local y, m, d = date_part:match "^(%d%d%d%d)%-(%d%d)%-(%d%d)$"
   if not y then
+    return nil
+  end
+  local hh, mm, ss
+  if time_part:match "^%d%d:%d%d$" then
+    hh, mm = time_part:match "^(%d%d):(%d%d)$"
+    ss = "0"
+  elseif time_part:match "^%d%d:%d%d:%d%d$" then
+    hh, mm, ss = time_part:match "^(%d%d):(%d%d):(%d%d)$"
+  elseif time_part:match "^%d%d:%d%d:%d%d%.%d+$" then
+    hh, mm, ss = time_part:match "^(%d%d):(%d%d):(%d%d)%.%d+$"
+  else
     return nil
   end
   y, m, d, hh, mm, ss =
