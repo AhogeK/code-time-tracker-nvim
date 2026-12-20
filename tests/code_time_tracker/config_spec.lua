@@ -12,6 +12,7 @@ local function defaults_snapshot()
     statusline = { enabled = true, scope = "today" },
     log_level = "info",
     database_path = defaults.database_path,
+    busy_timeout_ms = 1000,
   }
 end
 

@@ -83,10 +83,34 @@ else
 	fail "selene is not installed — 'brew install selene'"
 fi
 
+# The test suite must never touch the database shared with the JetBrains plugin.
+shared_db_file() {
+	if [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* ]]; then
+		printf '%s\n' "${APPDATA:-$HOME/AppData/Roaming}/code-time-tracker/coding_data.db"
+	else
+		printf '%s\n' "$HOME/.config/code-time-tracker/coding_data.db"
+	fi
+}
+
+shared_db_state() {
+	local file="$1"
+	if [[ -f "$file" ]]; then
+		stat -f '%z %m' "$file" 2>/dev/null || stat -c '%s %Y' "$file"
+	fi
+}
+
+shared_db="$(shared_db_file)"
+shared_db_before="$(shared_db_state "$shared_db")"
+
 if [[ -d .tests/site/pack/deps/start/plenary.nvim ]]; then
 	make test || fail "make test"
 else
 	fail "test dependencies are missing — 'make deps'"
+fi
+
+shared_db_after="$(shared_db_state "$shared_db")"
+if [[ "$shared_db_before" != "$shared_db_after" ]]; then
+	fail "shared database changed during the test run: ${shared_db}"
 fi
 
 if [[ "$failures" -gt 0 ]]; then
