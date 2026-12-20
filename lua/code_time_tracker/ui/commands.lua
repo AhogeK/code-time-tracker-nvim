@@ -88,6 +88,27 @@ local function days_label(count)
   return count .. " days"
 end
 
+--- Pack separator-joined segments into lines that fit the window width.
+---@param parts string[]
+---@param columns integer
+---@return string[]
+local function wrap_segments(parts, columns)
+  local rows = {}
+  local current = nil
+  for _, part in ipairs(parts) do
+    local candidate = current and (current .. " · " .. part) or part
+    if current ~= nil and vim.fn.strdisplaywidth("  " .. candidate) > columns then
+      rows[#rows + 1] = "  " .. current
+      candidate = part
+    end
+    current = candidate
+  end
+  if current ~= nil then
+    rows[#rows + 1] = "  " .. current
+  end
+  return rows
+end
+
 ---@param name string
 ---@param width integer
 ---@return string
@@ -147,19 +168,28 @@ local function add_distribution(lines, title, entries)
     displayed[index] = entry
     longest = math.max(longest, vim.fn.strdisplaywidth(entry.name))
   end
+  local rendered = {}
+  local percent_width, duration_width = 6, 10
+  for _, entry in ipairs(displayed) do
+    local percent = statusline.format_percent(entry.seconds, total)
+    local duration = statusline.format_compact(entry.seconds)
+    percent_width = math.max(percent_width, vim.fn.strdisplaywidth(percent))
+    duration_width = math.max(duration_width, vim.fn.strdisplaywidth(duration))
+    rendered[#rendered + 1] = { entry = entry, percent = percent, duration = duration }
+  end
   local name_width = math.max(1, math.min(16, longest))
   local columns = vim.o.columns or 80
-  local bar_width = columns - (2 + name_width + 1 + 6 + 1 + 10 + 1)
+  local bar_width = columns - (2 + name_width + 1 + percent_width + 1 + duration_width + 1)
   if bar_width < 8 then
     bar_width = 8
   elseif bar_width > 24 then
     bar_width = 24
   end
+  local row_format = string.format("  %%s %%%ds %%%ds %%s", percent_width, duration_width)
 
-  for _, entry in ipairs(displayed) do
+  for _, row in ipairs(rendered) do
+    local entry = row.entry
     local name = pad_right(truncate_name(entry.name, name_width), name_width)
-    local percent = statusline.format_percent(entry.seconds, total)
-    local duration = statusline.format_compact(entry.seconds)
     local filled = 0
     if total > 0 and entry.seconds > 0 then
       filled = math.floor((entry.seconds / total) * bar_width + 0.5)
@@ -170,7 +200,7 @@ local function add_distribution(lines, title, entries)
       end
     end
     local bar = string.rep("█", filled) .. string.rep("░", bar_width - filled)
-    lines[#lines + 1] = string.format("  %s %6s %10s %s", name, percent, duration, bar)
+    lines[#lines + 1] = string.format(row_format, name, row.percent, row.duration, bar)
   end
 end
 
@@ -197,7 +227,8 @@ local function build_sparkline(days)
   local cells = {}
   for index, seconds in ipairs(values) do
     if seconds <= 0 or max_day <= 0 then
-      cells[index] = " "
+      -- A visible zero cell keeps the 14-day band readable instead of a gap.
+      cells[index] = "·"
     else
       local level = math.ceil((seconds / max_day) * #SPARK_RAMP)
       if level < 1 then
@@ -296,12 +327,15 @@ local function build_summary()
 
   lines[#lines + 1] = ""
   lines[#lines + 1] = "Yearly Coding Activity"
-  lines[#lines + 1] = string.format(
-    "  Total Active Days: %d · Max Streak: %s · Current Streak: %s",
-    active_days,
-    days_label(streaks.max),
-    days_label(streaks.current)
-  )
+  for _, row in
+    ipairs(wrap_segments({
+      string.format("Total Active Days: %d", active_days),
+      string.format("Max Streak: %s", days_label(streaks.max)),
+      string.format("Current Streak: %s", days_label(streaks.current)),
+    }, vim.o.columns or 80))
+  do
+    lines[#lines + 1] = row
+  end
   lines[#lines + 1] = "  Last 14 days (max "
     .. statusline.format_compact(max_day)
     .. "):  "
@@ -347,6 +381,9 @@ local function open_summary_buffer()
   vim.cmd "belowright split"
   local win = vim.api.nvim_get_current_win()
   vim.api.nvim_win_set_buf(win, buf)
+  local content_height = #vim.split(content, "\n", { plain = true })
+  local max_height = math.max(10, math.floor(vim.o.lines * 0.7))
+  pcall(vim.api.nvim_win_set_height, win, math.min(content_height, max_height))
   vim.api.nvim_set_option_value("winbar", " " .. SUMMARY_TITLE .. " ", { win = win })
   vim.api.nvim_set_option_value("number", false, { win = win })
   vim.api.nvim_set_option_value("relativenumber", false, { win = win })
