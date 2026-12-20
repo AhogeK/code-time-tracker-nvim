@@ -22,15 +22,30 @@ describe("code_time_tracker.ui.highlights", function()
     assert.are.equal(0xff0000, def.fg)
   end)
 
-  it("shouldReapplyAfterAColorschemeChange when the scheme clears highlights", function()
+  it("shouldReapplyAfterTheColorSchemeEvent when a scheme cleared the groups", function()
     highlights.setup()
-    -- A theme override is cleared by the next colorscheme; the default link returns.
+    for name in pairs(highlights.links) do
+      vim.api.nvim_set_hl(0, name, {})
+    end
+    vim.api.nvim_exec_autocmds("ColorScheme", {})
+    for name, target in pairs(highlights.links) do
+      assert.are.equal(target, vim.api.nvim_get_hl(0, { name = name, link = true }).link, name)
+    end
+  end)
+
+  it("shouldRestoreTheDefaultLink when a theme override is cleared", function()
+    highlights.setup()
     vim.api.nvim_set_hl(0, "CodeTimeTrackerTitle", { fg = 0xff0000 })
-    vim.cmd "colorscheme habamax"
-    assert.are.equal(
-      "Title",
-      vim.api.nvim_get_hl(0, { name = "CodeTimeTrackerTitle", link = true }).link
-    )
+    local ok, err = pcall(function()
+      vim.cmd "colorscheme habamax"
+      assert.are.equal(
+        "Title",
+        vim.api.nvim_get_hl(0, { name = "CodeTimeTrackerTitle", link = true }).link
+      )
+    end)
     vim.cmd "colorscheme default"
+    if not ok then
+      error(err)
+    end
   end)
 end)
