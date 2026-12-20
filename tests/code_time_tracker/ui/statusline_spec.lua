@@ -81,11 +81,13 @@ describe("code_time_tracker.ui.statusline", function()
     end
   end)
 
-  it("shouldFormatDurations when given seconds", function()
-    assert.are.equal("0m", statusline.format_duration(0))
-    assert.are.equal("45m", statusline.format_duration(45 * 60))
-    assert.are.equal("3h25m", statusline.format_duration(3 * 3600 + 25 * 60))
-    assert.are.equal("2d3h", statusline.format_duration(2 * 86400 + 3 * 3600))
+  it("shouldFormatClockDurations when given seconds", function()
+    assert.are.equal("01:30:00", statusline.format_clock(5400))
+    assert.are.equal("00:00:00", statusline.format_clock(0))
+    assert.are.equal("00:00:00", statusline.format_clock(-5))
+    assert.are.equal("00:00:00", statusline.format_clock "not a number")
+    assert.are.equal("25:01:01", statusline.format_clock(90061))
+    assert.are.equal("00:00:59", statusline.format_clock(59.9))
   end)
 
   it("shouldFormatCompactDurations when given seconds", function()
