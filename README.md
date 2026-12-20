@@ -3,12 +3,13 @@
 Automatic coding-time tracking and private, local analytics for Neovim — part of the
 **Code Time Tracker** family, which shares one coding history across editors.
 
-**Status:** `v0.6.0` — under development. This version contains the shared-database storage layer,
+**Status:** `v0.7.0` — under development. This version contains the shared-database storage layer,
 the tracking layer that records sessions from editor activity, the local statistics layer that
 aggregates sessions into the summary, heatmap, streak, time-of-day, week-hour, language, project,
 hourly and weekday dimensions, the sync layer that pushes and pulls sessions with a self-hosted
-ctt-server, and the UI layer: a statusline component, the `:CodeTimeTracker` summary, sync and
-status commands, and a help file covering every option and command.
+ctt-server, and the UI layer: a family-style statusline component, the `:CodeTimeTracker` summary
+with a 14-day sparkline and distribution bars, sync and status commands, and a help file covering
+every option and command.
 
 ## The family
 
@@ -78,14 +79,18 @@ set statusline=%{v:lua.require('code_time_tracker').statusline()}\ %l:%c\ %f
 ```
 
 The component shows the tracked time for `statusline.scope` (`total`, `today`, `week`, `month` or
-`year`) as compact plain text, such as `0m`, `45m`, `3h25m` or `2d3h`. It is evaluated on every
-redraw from a cached value refreshed every 30 seconds and whenever a session is written, and
-never touches the database; when the shared database is unavailable it shows `⏱?` instead of `0m`.
+`year`) in the family text format `<label>: HH:mm:ss`, where the label is `Total`, `Today`,
+`This Week`, `This Month` or `This Year` — for example `Today: 01:30:00`. It is plain text with no
+icon or escape sequences, evaluated on every redraw from a cached value refreshed every 30 seconds
+and whenever a session is written, and never touches the database; when the shared database is
+unavailable it shows `Code Time Tracker: unavailable`.
 
 ## Commands
 
-- `:CodeTimeTracker` — open the read-only summary scratch buffer (today, this week, this month,
-  this year, total, top languages, top projects and sync state). Press `q` or `<C-w>` to close.
+- `:CodeTimeTracker` — open the read-only summary scratch buffer titled `Code Time Tracker
+  Statistics`: Summary cards (Today, Daily Avg, This Week, This Month, This Year, Total), Yearly
+  Coding Activity with a 14-day sparkline, Languages and Projects bars, and Sync state. Press `q`
+  or `<C-w>` to close.
 - `:CodeTimeTracker sync` — run one sync round and report the result. Sync requires a
   `server_url` and a stored API key, and the sync layer reaches the server through the `curl`
   binary on `PATH`.
