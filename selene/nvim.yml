@@ -1,0 +1,22 @@
+---
+# Minimal standard library for Selene.
+#
+# The `vim` global is the whole Neovim API surface; the official `selene-vim`
+# standard library would type-check it field by field, but it is a third-party
+# file that has to be vendored and kept in sync. The lint gate only needs to
+# know that these globals exist.
+#
+# `describe` / `it` / `before_each` / `after_each` come from the busted-style
+# harness the tests run in (plenary.nvim).
+base: lua51
+globals:
+  vim:
+    any: true
+  describe:
+    any: true
+  it:
+    any: true
+  before_each:
+    any: true
+  after_each:
+    any: true

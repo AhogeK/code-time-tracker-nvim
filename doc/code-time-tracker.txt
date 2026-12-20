@@ -1,0 +1,71 @@
+*code-time-tracker.txt*  Automatic coding-time tracking for Neovim
+
+==============================================================================
+CONTENTS                                                    *code-time-tracker*
+
+  1. Introduction .......................... |code-time-tracker-introduction|
+  2. Requirements .......................... |code-time-tracker-requirements|
+  3. Setup .................................. |code-time-tracker-setup|
+  4. Configuration .......................... |code-time-tracker-configuration|
+  5. Family ................................. |code-time-tracker-family|
+
+==============================================================================
+1. INTRODUCTION                                 *code-time-tracker-introduction*
+
+Code Time Tracker records how long you code and turns it into private, local
+analytics. It is the third client of the Code Time Tracker family and shares
+one coding history with the JetBrains plugin and the VS Code extension.
+
+This plugin is under development. The skeleton provides the entry point and the
+configuration; tracking, statistics, sync and the statusline are not
+implemented yet.
+
+==============================================================================
+2. REQUIREMENTS                                 *code-time-tracker-requirements*
+
+- Neovim 0.10 or later.
+- The session database shared with the JetBrains plugin. The JetBrains plugin
+  owns the schema; this plugin never creates or migrates it.
+
+==============================================================================
+3. SETUP                                               *code-time-tracker-setup*
+
+                                                            *code_time_tracker.setup()*
+setup({opts})
+
+    Merge {opts} over the plugin defaults and return the effective
+    configuration. Safe to call once from your configuration file.
+
+>lua
+    require("code_time_tracker").setup()
+<
+
+==============================================================================
+4. CONFIGURATION                           *code-time-tracker-configuration*
+
+The defaults live in `lua/code_time_tracker/config.lua`.
+
+    idle_threshold_ms   integer   Idle time in milliseconds after which the
+                                 current session is closed. Default: 300000.
+    database_path        string    Path of the shared session database.
+                                 Default: `~/.config/code-time-tracker/coding_data.db`
+                                 (`%APPDATA%\code-time-tracker\coding_data.db`
+                                 on Windows).
+    server_url           string    Base URL of the ctt-server instance. Sync
+                                 stays disabled while this is empty.
+    api_key              string    API key for the ctt-server. Prefer the
+                                 credentials file over this option.
+    statusline           table     `{ enabled = boolean, scope = string }`;
+                                 `scope` is one of "total", "today", "week",
+                                 "month" or "year".
+    log_level            string    "debug", "info", "warn" or "error".
+
+==============================================================================
+5. FAMILY                                             *code-time-tracker-family*
+
+- JetBrains plugin ......... https://github.com/AhogeK/code-time-tracker
+- VS Code extension ........ https://github.com/AhogeK/code-time-tracker-vscode
+- Dashboard ................ https://github.com/AhogeK/ctt-web
+- Sync backend ............. https://github.com/AhogeK/ctt-server
+
+vim:tw=78:ts=8:noet:ft=help:norl:

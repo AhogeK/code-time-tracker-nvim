@@ -1,0 +1,41 @@
+-- Smoke test for the configuration merge; the feature modules get their own
+-- specs as the stages land.
+
+--- The untouched default values, captured before any setup() call.
+---@return table
+local function defaults_snapshot()
+  local defaults = require "code_time_tracker.config"
+  return {
+    idle_threshold_ms = 5 * 60 * 1000,
+    server_url = "",
+    api_key = "",
+    statusline = { enabled = true, scope = "today" },
+    log_level = "info",
+    database_path = defaults.database_path,
+  }
+end
+
+describe("code_time_tracker.setup", function()
+  it("returns the defaults when no options are given", function()
+    local tracker = require "code_time_tracker"
+    local config = tracker.setup()
+
+    assert.are.same(defaults_snapshot(), config)
+  end)
+
+  it("merges user options over the defaults", function()
+    local tracker = require "code_time_tracker"
+    local config = tracker.setup { idle_threshold_ms = 1000, statusline = { scope = "week" } }
+
+    assert.are.equal(1000, config.idle_threshold_ms)
+    assert.are.equal("week", config.statusline.scope)
+    assert.is_true(config.statusline.enabled)
+  end)
+
+  it("keeps the user configuration out of the defaults", function()
+    local tracker = require "code_time_tracker"
+    tracker.setup { idle_threshold_ms = 1 }
+
+    assert.are.equal(5 * 60 * 1000, require("code_time_tracker.config").idle_threshold_ms)
+  end)
+end)

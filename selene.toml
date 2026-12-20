@@ -1,0 +1,8 @@
+std = "selene/nvim"
+
+[lints]
+mixed_table = "allow"
+global_usage = "allow"
+incorrect_standard_library_use = "allow"
+unused_variable = "warn"
+unused_variable_arg = "warn"

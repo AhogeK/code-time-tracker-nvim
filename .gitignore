@@ -1,0 +1,22 @@
+# Build output and local dependencies
+/luarocks
+/lua_modules
+/.tests
+/tests/deps
+*.rock
+*.src.rock
+
+# AI agent workspaces (AGENTS.md §7 protection)
+# memory-bank/ is deliberately NOT ignored — it is committed agent memory.
+.agents/
+.claude/
+.omp/
+.worktrees/
+.omo/
+.sisyphus/
+.gstack/
+.codegraph
+
+# Local workspace
+.env
+.env.local

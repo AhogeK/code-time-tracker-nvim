@@ -1,0 +1,67 @@
+# Development tasks for Code Time Tracker for Neovim.
+#
+# The local gate is `make gate`; it must pass before a commit is pushed.
+
+NVIM ?= nvim
+DEPS_DIR := .tests
+PLENARY_DIR := $(DEPS_DIR)/site/pack/deps/start/plenary.nvim
+LUA_SOURCES := $(shell find lua tests -name '*.lua' 2>/dev/null)
+
+.PHONY: all deps test lint fmt fmt-check gate doc clean package verify-package
+
+all: gate
+
+## deps: fetch the test-only dependencies into .tests/
+deps:
+	@mkdir -p $(DEPS_DIR)/site/pack/deps/start
+	@if [ -d "$(PLENARY_DIR)" ]; then \
+		echo "deps: plenary.nvim already present"; \
+	else \
+		git clone --depth 1 https://github.com/nvim-lua/plenary.nvim.git "$(PLENARY_DIR)"; \
+	fi
+
+## test: run the test suite in a headless Neovim
+test:
+	@if [ ! -d "$(PLENARY_DIR)" ]; then \
+		echo "test: missing test dependencies — run 'make deps' first" >&2; exit 1; \
+	fi
+	$(NVIM) --headless --noplugin -u tests/minimal_init.lua \
+		-c "PlenaryBustedDirectory tests/ { minimal_init = 'tests/minimal_init.lua' }"
+
+## lint: static analysis with Selene
+lint:
+	@command -v selene >/dev/null 2>&1 || { \
+		echo "lint: selene is not installed — 'brew install selene'" >&2; exit 1; }
+	selene lua tests
+
+## fmt: format the sources with StyLua
+fmt:
+	@command -v stylua >/dev/null 2>&1 || { \
+		echo "fmt: stylua is not installed — 'brew install stylua'" >&2; exit 1; }
+	stylua lua tests
+
+## fmt-check: verify formatting without rewriting files
+fmt-check:
+	@command -v stylua >/dev/null 2>&1 || { \
+		echo "fmt-check: stylua is not installed — 'brew install stylua'" >&2; exit 1; }
+	stylua --check lua tests
+
+## gate: the local gate — format check, lint, tests, worktree and version rules
+gate:
+	@bash scripts/gate.sh
+
+## doc: regenerate the help tags for doc/
+doc:
+	$(NVIM) --headless -c "helptags doc" -c "qa"
+
+## package: build the release artifact from the current tree
+package:
+	@bash scripts/package.sh
+
+## verify-package: verify the built artifact
+verify-package:
+	@bash scripts/verify-package.sh
+
+## clean: remove the local build and test artifacts
+clean:
+	rm -rf $(DEPS_DIR) build
