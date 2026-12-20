@@ -224,6 +224,7 @@ function M.run_sync()
   local result = sync.sync_once()
   if result.ok then
     last_sync_error = nil
+    statusline.refresh()
     vim.notify(
       string.format("Sync complete: pulled %d, pushed %d", result.pulled or 0, result.pushed or 0),
       vim.log.levels.INFO
