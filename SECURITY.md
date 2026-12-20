@@ -7,7 +7,7 @@ ensure you are using the most recent release.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+| 0.6.x   | :white_check_mark: |
 
 ## Reporting a Vulnerability
 

@@ -7,6 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - Unreleased
+
+Adds the user-interface layer: a statusline component and the `:CodeTimeTracker` summary, sync and
+status commands. The summary opens in a read-only scratch buffer, the help file documents every
+option and command, and the release package verifies the bundled language vocabulary.
+
+### Added
+
+- The statusline component with cached refresh, scope selection, compact duration formatting and a
+  distinct unavailable-database marker.
+- The `:CodeTimeTracker` command with the summary scratch buffer, `:CodeTimeTracker sync` and
+  `:CodeTimeTracker status`, and `plugin/code_time_tracker.lua` for command registration.
+- Help documentation for commands, the statusline component and every configuration option, plus
+  tests comparing the help file with the configuration defaults and registered commands.
+
 ## [0.5.0] - Unreleased
 
 Adds the sync layer: dirty sessions push to a self-hosted ctt-server in batches of 500 and remote
