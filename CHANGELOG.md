@@ -30,5 +30,3 @@ development plan (`.omp/`, not committed) and the build tooling.
 
 No tracking, statistics, sync or UI feature is implemented yet — this version is the starting
 point, not a usable release.
-
-[Unreleased]: https://github.com/AhogeK/code-time-tracker-nvim/compare/v0.1.0...HEAD

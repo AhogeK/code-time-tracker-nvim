@@ -59,10 +59,27 @@ vocabulary:
 		echo "vocabulary: source file not found — set VOCABULARY_SRC" >&2; \
 		exit 1; \
 	fi; \
+	if command -v shasum >/dev/null 2>&1; then \
+		hash_cmd="shasum -a 256"; \
+	elif command -v sha256sum >/dev/null 2>&1; then \
+		hash_cmd="sha256sum"; \
+	else \
+		echo "vocabulary: no sha256 tool found (need shasum or sha256sum)" >&2; \
+		exit 1; \
+	fi; \
+	guard="$$($$hash_cmd "$$src" | cut -d' ' -f1)"; \
+	if [ -z "$$guard" ]; then \
+		echo "vocabulary: failed to compute sha256 for $$src" >&2; \
+		exit 1; \
+	fi; \
 	mkdir -p "$(dir $(VOCABULARY_DST))"; \
 	cp "$$src" "$(VOCABULARY_DST)"; \
 	size="$$(wc -c < "$(VOCABULARY_DST)" | tr -d ' ')"; \
-	sha="$$(shasum -a 256 "$(VOCABULARY_DST)" 2>/dev/null | cut -d' ' -f1 || sha256sum "$(VOCABULARY_DST)" | cut -d' ' -f1)"; \
+	sha="$$($$hash_cmd "$(VOCABULARY_DST)" | cut -d' ' -f1)"; \
+	if [ -z "$$sha" ]; then \
+		echo "vocabulary: failed to compute sha256 for $(VOCABULARY_DST)" >&2; \
+		exit 1; \
+	fi; \
 	echo "vocabulary: copied $$src -> $(VOCABULARY_DST)"; \
 	echo "vocabulary: $$size bytes, sha256 $$sha"
 
