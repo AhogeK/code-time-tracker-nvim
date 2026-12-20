@@ -7,6 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - Unreleased
+
+Adds the sync layer: dirty sessions push to a self-hosted ctt-server in batches of 500 and remote
+changes pull and apply through the server's LWW conflict resolver. Sync is off by default and needs
+both a configured server URL and a stored API key; the key lives in a 0600 credentials file under
+Neovim's data directory, and requests go through the system `curl` binary.
+
+### Added
+
+- The credentials store for the `cttak_` API key with owner-only permissions and prefix-only
+  redaction.
+- The sync modules: transport seam, local-to-Instant conversion, device identity, error
+  classification, conflict resolution, push/pull client and the sync round timer.
+- Unit tests for the sync layer and a loopback transport test for the curl path.
+
 ## [0.4.0] - Unreleased
 
 Adds the local statistics layer: session history aggregates into the summary, daily heatmap, streaks
