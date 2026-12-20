@@ -1,0 +1,20 @@
+# Progress
+
+> 只记里程碑，不记流水账（AGENTS.md §1）。最近发生的事在 `activeContext.md`。
+
+## 里程碑
+
+| 里程碑 | 状态 | 证据 |
+| --- | --- | --- |
+| M0 项目初始化 | ✅ 完成 (2026-12-21) | 骨架 + `AGENTS.md` + `SKILL_GRAPH.md` + `memory-bank/` + `.omp/` 开发计划；`make gate` 通过；GitHub 仓库已建立 |
+| M1 存储层（共享库只读连接 + 会话写入） | ⬜ 未开始 | 计划阶段 1 |
+| M2 采集（活动 → 会话 → 落库） | ⬜ 未开始 | 计划阶段 2 |
+| M3 本地统计 | ⬜ 未开始 | 计划阶段 3 |
+| M4 同步（ctt-server push/pull） | ⬜ 未开始 | 计划阶段 4 |
+| M5 UI（状态栏 + 汇总命令 + 帮助） | ⬜ 未开始 | 计划阶段 5 |
+
+## 阶段顺序说明
+
+阶段按依赖排序：存储 → 采集 → 统计 → 同步 → UI。存储不落地，其余阶段都无法验证；
+UI 放最后，避免界面先于数据语义定型。详见
+`.omp/plans/code-time-tracker-nvim-development-plan/plan.md`。

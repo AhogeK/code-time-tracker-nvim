@@ -1,0 +1,98 @@
+# AI 面向索引 -- 定位层,不承载结论(AGENTS.md §1)
+#
+# 先读本文件判断「该读哪个文件」,再只读命中项 -- 不遍历目录树,也不凭上下文记忆猜。
+# 索引只做定位,不写结论;结论属于被指向的文件。
+# 新增/删除/改名知识文件,或改变职责时同轮更新本文件;不记录行数。
+version: 2
+generated: '2026-12-21'
+purpose: >
+先判断该读哪个文件,再只读命中项;不为了找答案而遍历目录树。
+读完按 source_of_truth 回源核对:索引本身不是事实,只是定位。
+how_to_use:
+- '在 entries[].answers 找问题关键词 -> 命中 -> 只读它的 path'
+- '按 source_of_truth 回源核对;索引不承载结论'
+- '索引里没有 = 该知识尚未沉淀 -> 检索补证后回写领域文件'
+maintenance:
+- '本轮新增/删除/改名知识文件,或改变职责 -> 同轮更新本文件'
+- '先按 §0 消歧,再按领域渐进式披露;不要一次读完所有文件'
+- '索引不写结论,也不记录行数'
+entries:
+- id: 'rules'
+  path: 'AGENTS.md'
+  answers:
+  - '这个项目有哪些硬规则'
+  - '提交/分支/worktree/PR 怎么做'
+  - '什么必须停下来问用户'
+  - '哪些内容禁止进 master'
+  - 'commit 前要自检什么'
+  - '共享数据库的硬约束是什么'
+  read_when: '会话开始 · 任何动手前'
+  source_of_truth: '用户确认的规则与全局 AGENTS 的显式项目覆盖'
+- id: 'project-brief'
+  path: 'memory-bank/projectbrief.md'
+  answers:
+  - '这个插件是什么、和家族其他项目什么关系'
+  - '目标用户与核心价值'
+  - '当前处于什么阶段'
+  read_when: '首次接触本项目、或需要项目定位时'
+  source_of_truth: '用户确认 + 仓库现状'
+- id: 'tech-context'
+  path: 'memory-bank/techContext.md'
+  answers:
+  - '技术栈与版本下限'
+  - '已决的技术选择'
+  - '待决的技术选择'
+  - '工具链与本地门命令'
+  read_when: '实现功能、选型、改依赖前'
+  source_of_truth: '本仓库代码与配置 + 用户确认'
+- id: 'system-patterns'
+  path: 'memory-bank/systemPatterns.md'
+  answers:
+  - '架构分层与模块边界'
+  - '数据流与生命周期'
+  - '并发与资源约束'
+  read_when: '设计或修改模块结构时'
+  source_of_truth: '本仓库代码'
+- id: 'active-context'
+  path: 'memory-bank/activeContext.md'
+  answers:
+  - '最近发生了什么'
+  - '当前版本与分支状态'
+  - '未闭环的待办'
+  read_when: '会话开始,判断「现在在哪」'
+  source_of_truth: '本文件;过期条目归档到 memory-bank/archives/'
+- id: 'progress'
+  path: 'memory-bank/progress.md'
+  answers:
+  - '完成了哪些里程碑'
+  - '下一个里程碑是什么'
+  read_when: '规划阶段与汇报时'
+  source_of_truth: '本文件'
+- id: 'domain.family-contracts'
+  path: 'memory-bank/domains/family-contracts/'
+  answers:
+  - '共享 SQLite 库与 schema 归属'
+  - '会话行与统计口径'
+  - '语言词表契约'
+  - '同步协议与端点'
+  - '导入导出格式'
+  - '家族各仓库的只读边界'
+  read_when: '实现存储/统计/同步/导入导出前'
+  source_of_truth: '../code-time-tracker 与 ../ctt-server 源码(实测) + 本机共享库'
+- id: 'domain.ai-workflow'
+  path: 'memory-bank/domains/ai-workflow/'
+  answers:
+  - 'AI 在本仓库怎么工作'
+  - '记忆维护与索引'
+  - '版本与提交纪律'
+  - '评审与资源清理'
+  read_when: '关于「AI 在本仓库怎么工作」'
+  source_of_truth: 'AGENTS.md + 本领域文件'
+- id: 'skills'
+  path: 'SKILL_GRAPH.md'
+  answers:
+  - '有哪些技能可用'
+  - '某类技能有哪些候选'
+  - '技能怎么加载'
+  read_when: '选择技能前(AGENTS.md §7)'
+  source_of_truth: '本机 ~/.config/magpie/library/skills 的实际目录(实测 633 个)'
