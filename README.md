@@ -3,9 +3,9 @@
 Automatic coding-time tracking and private, local analytics for Neovim — part of the
 **Code Time Tracker** family, which shares one coding history across editors.
 
-**Status:** `v0.1.0` — under development. The repository contains the project skeleton, the
-engineering rules and the development plan; no feature is released yet, and there is no
-published package to install.
+**Status:** `v0.2.0` — under development. This version contains the project skeleton, the
+shared-database storage layer, the engineering rules and the development plan; no user-facing
+feature is released yet, and there is no published package to install.
 
 ## The family
 
