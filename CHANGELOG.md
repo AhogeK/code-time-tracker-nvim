@@ -7,6 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - Unreleased
+
+Adds the local statistics layer: session history aggregates into the summary, daily heatmap, streaks
+and the time-of-day, week-hour, language, project, hourly and weekday distributions with the
+server's merged and raw duration semantics on a timezone-free local wall-clock axis. The fixture
+under `tests/fixtures/` is the hand-checked oracle for every dimension.
+
+### Added
+
+- Wall-clock period helpers, interval merging and day splitting, and the statistics dimensions.
+- The display-only Neovim filetype bridge consulted only for `unknown` vocabulary outcomes.
+- The `tests/fixtures/sessions.json` and `tests/fixtures/expected_stats.json` fixtures.
+
 ## [0.3.0] - Unreleased
 
 Adds the tracking layer: editor activity opens and extends sessions, an idle timer writes them to
