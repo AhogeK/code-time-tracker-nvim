@@ -1,0 +1,207 @@
+local tracker = require "code_time_tracker"
+local commands = require "code_time_tracker.ui.commands"
+local sync = require "code_time_tracker.sync"
+local storage = require "code_time_tracker.storage"
+local connection = require "code_time_tracker.storage.connection"
+local spec_dir = debug.getinfo(1, "S").source:sub(2):match "^(.*/)"
+local fixture = dofile(spec_dir .. "../storage/schema_fixture.lua")
+
+local function insert_row(db, overrides)
+  local row = {
+    session_uuid = "row-1",
+    user_id = "user-1",
+    project_name = "project-a",
+    language = "Lua",
+    platform = "nvim",
+    ide_name = "Neovim",
+    ide_version = "0.13.0",
+    start_time = os.date "%Y-%m-%dT%H:%M:%S",
+    end_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() + 1800),
+  }
+  for key, value in pairs(overrides or {}) do
+    row[key] = value
+  end
+  return storage.sessions.insert(db, row)
+end
+
+local function capture_notify(callback)
+  local messages = {}
+  local original = vim.notify
+  vim.notify = function(message)
+    messages[#messages + 1] = message
+  end
+  local ok, err = pcall(callback)
+  vim.notify = original
+  if not ok then
+    error(err)
+  end
+  return table.concat(messages, "\n")
+end
+
+local function current_summary_buffer()
+  local bufnr = vim.api.nvim_get_current_buf()
+  return bufnr, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+end
+
+local function close_summary()
+  if vim.api.nvim_win_get_config(0).relative ~= "" or #vim.api.nvim_list_wins() > 1 then
+    vim.cmd "close"
+  end
+end
+
+describe("code_time_tracker.ui.commands", function()
+  local db
+  local path
+  local original_sync_once
+  local original_enabled
+
+  before_each(function()
+    db, path = fixture.setup()
+    original_sync_once = sync.sync_once
+    original_enabled = sync.enabled
+    tracker.setup { database_path = path }
+  end)
+
+  after_each(function()
+    close_summary()
+    sync.sync_once = original_sync_once
+    sync.enabled = original_enabled
+    tracker.setup { database_path = path }
+    fixture.cleanup(db, path)
+  end)
+
+  it("shouldOpenScratchBuffer when the summary command runs", function()
+    local inserted = insert_row(db)
+    assert.is_true(inserted.ok, inserted.err)
+
+    vim.cmd "CodeTimeTracker"
+    local bufnr, lines = current_summary_buffer()
+
+    assert.are.equal("nofile", vim.bo[bufnr].buftype)
+    assert.are.equal("wipe", vim.bo[bufnr].bufhidden)
+    assert.is_false(vim.bo[bufnr].swapfile)
+    assert.are.equal("code-time-tracker-summary", vim.bo[bufnr].filetype)
+    assert.is_false(vim.bo[bufnr].modifiable)
+    assert.truthy(vim.wo.winbar:find("Code Time Tracker Summary", 1, true))
+    local content = table.concat(lines, "\n")
+    assert.truthy(content:find("Today", 1, true))
+    assert.truthy(content:find("Week", 1, true))
+    assert.truthy(content:find("Month", 1, true))
+    assert.truthy(content:find("Year", 1, true))
+    assert.truthy(content:find("Total", 1, true))
+  end)
+
+  it("shouldListTopLanguagesAndProjects when sessions exist", function()
+    insert_row(db, {
+      session_uuid = "row-1",
+      project_name = "alpha",
+      language = "Lua",
+      start_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 3600),
+      end_time = os.date "%Y-%m-%dT%H:%M:%S",
+    })
+    insert_row(db, {
+      session_uuid = "row-2",
+      project_name = "beta",
+      language = "Python",
+      start_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 7200),
+      end_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 3600),
+    })
+
+    local result = commands.open_summary()
+    assert.is_true(result.ok)
+    local _, lines = current_summary_buffer()
+    local content = table.concat(lines, "\n")
+    assert.truthy(content:find("Lua", 1, true))
+    assert.truthy(content:find("Python", 1, true))
+    assert.truthy(content:find("alpha", 1, true))
+    assert.truthy(content:find("beta", 1, true))
+    assert.truthy(content:find("Sync is disabled.", 1, true))
+  end)
+
+  it("shouldRenderEmptyHistory when no sessions exist", function()
+    vim.cmd "CodeTimeTracker"
+    local _, lines = current_summary_buffer()
+    local content = table.concat(lines, "\n")
+
+    assert.truthy(content:find("No sessions recorded yet.", 1, true))
+  end)
+
+  it("shouldRenderActionableHint when the database is unavailable", function()
+    tracker.setup { database_path = fixture.directory() .. "/missing.db" }
+    vim.cmd "CodeTimeTracker"
+    local _, lines = current_summary_buffer()
+    local content = table.concat(lines, "\n")
+
+    assert.truthy(content:find("The shared database is not available.", 1, true))
+    assert.truthy(content:find("JetBrains", 1, true))
+  end)
+
+  it("shouldRenderBusyMessage when the database is locked", function()
+    tracker.setup { database_path = path, busy_timeout_ms = 10 }
+    local other = storage.open { path = path, busy_timeout_ms = 10 }
+    assert.is_true(other.ok, other.err)
+    local locked = connection.execute(other.db, "BEGIN EXCLUSIVE")
+    assert.is_true(locked.ok, locked.err)
+
+    local ok, result = pcall(commands.open_summary)
+    connection.execute(other.db, "ROLLBACK")
+    storage.close(other.db)
+
+    assert.is_true(ok)
+    assert.is_true(result.ok)
+    local _, lines = current_summary_buffer()
+    local content = table.concat(lines, "\n")
+    assert.truthy(content:find("The shared database is busy; try again.", 1, true))
+  end)
+
+  it("shouldReportSyncDisabled when sync is not configured", function()
+    local calls = 0
+    sync.sync_once = function()
+      calls = calls + 1
+      return { ok = true, pulled = 0, pushed = 0 }
+    end
+
+    local result = capture_notify(function()
+      local outcome = commands.run_sync()
+      assert.is_false(outcome.ok)
+    end)
+
+    assert.are.equal(0, calls)
+    assert.truthy(result:find("Sync is disabled.", 1, true))
+  end)
+
+  it("shouldRenderPluginState when the status command runs", function()
+    local result = commands.status()
+    local text = type(result) == "string" and result or table.concat(result, "\n")
+
+    assert.truthy(text:find(require("code_time_tracker.version").version, 1, true))
+    assert.truthy(text:find("Tracking:", 1, true))
+    assert.truthy(text:find("Database:", 1, true))
+    assert.truthy(text:find("Sync:", 1, true))
+  end)
+
+  it("shouldRegisterCommands when the plugin file is sourced", function()
+    pcall(vim.api.nvim_del_user_command, "CodeTimeTracker")
+    assert.are.equal(0, vim.fn.exists ":CodeTimeTracker")
+
+    vim.cmd "runtime! plugin/code_time_tracker.lua"
+
+    assert.are.equal(2, vim.fn.exists ":CodeTimeTracker")
+    local completions = vim.fn.getcompletion("CodeTimeTracker ", "cmdline")
+    table.sort(completions)
+    assert.are.same({ "status", "sync" }, completions)
+  end)
+
+  it("shouldExposeSummaryBufferState when reopening after closing", function()
+    insert_row(db)
+    commands.open_summary()
+    local _, first = current_summary_buffer()
+    local first_content = table.concat(first, "\n")
+    close_summary()
+    commands.open_summary()
+    local _, second = current_summary_buffer()
+    local second_content = table.concat(second, "\n")
+
+    assert.are.equal(first_content, second_content)
+  end)
+end)
