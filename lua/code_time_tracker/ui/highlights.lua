@@ -17,10 +17,13 @@ M.links = {
   CodeTimeTrackerSparkline = "Special",
 }
 
---- Apply the default links. Definitions that already exist win.
+--- Apply the default links. Definitions that already exist win, while a group
+--- that was cleared (e.g. by a colorscheme) is restored.
 function M.apply()
   for name, target in pairs(M.links) do
-    vim.api.nvim_set_hl(0, name, { link = target, default = true })
+    local defined = next(vim.api.nvim_get_hl(0, { name = name, link = true, create = false }))
+      ~= nil
+    vim.api.nvim_set_hl(0, name, { link = target, default = defined })
   end
 end
 
