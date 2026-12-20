@@ -56,12 +56,29 @@ describe("code_time_tracker.stats.language_display", function()
     assert.is_true(count > 0)
   end)
 
-  it("shouldNotOverrideTheVocabulary when a bridge key is already known", function()
-    for token in pairs(language_display.bridge) do
+  it("shouldNotOverrideTheVocabulary when a token is already known", function()
+    local path = spec_dir .. "../../../lua/code_time_tracker/storage/language/vocabulary.json"
+    local file = assert(io.open(path, "rb"))
+    local content = file:read "*a"
+    file:close()
+    local vocabulary = vim.json.decode(content)
+
+    local tokens = {}
+    for name in pairs(vocabulary.canonical) do
+      tokens[#tokens + 1] = name
+    end
+    for alias in pairs(vocabulary.aliases) do
+      tokens[#tokens + 1] = alias
+    end
+
+    local checked = 0
+    for _, token in ipairs(tokens) do
       local outcome = language.lookup(token)
-      if outcome.kind ~= "unknown" then
+      if outcome.kind ~= "unknown" and outcome.kind ~= "blank" then
+        checked = checked + 1
         assert.are.equal(outcome.name, language_display.normalize_display(token), token)
       end
     end
+    assert.is_true(checked > 0)
   end)
 end)

@@ -238,7 +238,7 @@ describe("code_time_tracker.stats edge cases", function()
     assert.are.equal(604800, stats.summary(opts).total)
   end)
 
-  it("shouldDefaultToTheCurrentWeek when no start is given", function()
+  it("shouldKeepFullHistoryInSummary when no start is given", function()
     local now = period.parse(os.date "%Y-%m-%dT%H:%M:%S")
     local week_start = period.start_of(now, "week")
     assert.is_true(sessions.insert(
@@ -259,8 +259,35 @@ describe("code_time_tracker.stats edge cases", function()
     ).ok)
 
     local summary = stats.summary { db = db }
-    assert.are.equal(3600, summary.total)
+    assert.are.equal(7200, summary.total)
     assert.are.equal(3600, summary.week)
+
+    -- The windowed dimensions still default to the current week.
+    local time_of_day = stats.time_of_day { db = db }
+    local total = 0
+    for _, bucket in ipairs(time_of_day) do
+      total = total + bucket.seconds
+    end
+    assert.are.equal(3600, total)
+  end)
+
+  it("shouldSeeOlderActivity when computing streaks with no start", function()
+    local now = period.parse(os.date "%Y-%m-%dT%H:%M:%S")
+    local week_start = period.start_of(now, "week")
+    for offset = 5, 3, -1 do
+      local day_start = week_start - offset * 86400
+      assert.is_true(sessions.insert(
+        db,
+        make_row {
+          session_uuid = "older-" .. offset,
+          start_time = period.format(day_start + 3600),
+          end_time = period.format(day_start + 7200),
+        }
+      ).ok)
+    end
+
+    local streaks = stats.streaks { db = db }
+    assert.are.equal(3, streaks.max)
   end)
 
   it("shouldReturnEmptyResults when the database is unavailable", function()
