@@ -34,8 +34,10 @@ the fix.
 
 This plugin stores coding-time data locally in the database shared with the JetBrains plugin. When
 cloud sync is configured it talks only to a self-hosted
-[ctt-server](https://github.com/AhogeK/ctt-server) instance chosen by the user. Reports about that
-backend belong to its own repository.
+[ctt-server](https://github.com/AhogeK/ctt-server) instance chosen by the user; the sync layer
+reaches the server through the system `curl` binary on `PATH`, which is a system tool rather than a
+plugin dependency. Without both a configured server URL and a stored API key, no network request is
+made. Reports about the backend belong to its own repository.
 
 In scope for this repository:
 
