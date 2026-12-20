@@ -46,7 +46,14 @@ setup({opts})
 The defaults live in `lua/code_time_tracker/config.lua`.
 
     idle_threshold_ms   integer   Idle time in milliseconds after which the
-                                 current session is closed. Default: 300000.
+                                 current session is closed; the default is the
+                                 family-compatible threshold. Default: 60000.
+    idle_check_interval_ms
+                        integer   How often the idle timer checks the open
+                                 session, in milliseconds. Default: 5000.
+    tracking            table     `{ enabled = boolean }`; whether `setup()`
+                                 starts tracking automatically. Default:
+                                 `{ enabled = false }`.
     database_path        string    Path of the shared session database.
                                  Default: `~/.config/code-time-tracker/coding_data.db`
                                  (`%APPDATA%\code-time-tracker\coding_data.db`
