@@ -82,6 +82,10 @@ describe("code_time_tracker.stats fixture", function()
     assert.are.same(expected.summary, stats.summary(window))
   end)
 
+  it("shouldMatchTheFixture when computing daily_average", function()
+    assert.are.equal(expected.summary.daily_average, stats.summary(window).daily_average)
+  end)
+
   it("shouldMatchTheFixture when computing heatmap", function()
     assert.are.same(expected.heatmap, stats.heatmap(window))
   end)
@@ -293,7 +297,14 @@ describe("code_time_tracker.stats edge cases", function()
   it("shouldReturnEmptyResults when the database is unavailable", function()
     local opts = day_window({ handle = nil }, "2026-03-10T00:00:00", "2026-03-11T00:00:00")
 
-    assert.are.same({ total = 0, today = 0, week = 0, month = 0, year = 0 }, stats.summary(opts))
+    assert.are.same({
+      total = 0,
+      daily_average = 0,
+      today = 0,
+      week = 0,
+      month = 0,
+      year = 0,
+    }, stats.summary(opts))
     assert.are.same({ days = {} }, stats.heatmap(opts))
     assert.are.same({ current = 0, max = 0 }, stats.streaks(opts))
     assert.are.same({
@@ -313,6 +324,13 @@ describe("code_time_tracker.stats edge cases", function()
     end
     assert.are.same({}, stats.weekday(opts))
 
-    assert.are.same({ total = 0, today = 0, week = 0, month = 0, year = 0 }, stats.summary {})
+    assert.are.same({
+      total = 0,
+      daily_average = 0,
+      today = 0,
+      week = 0,
+      month = 0,
+      year = 0,
+    }, stats.summary {})
   end)
 end)

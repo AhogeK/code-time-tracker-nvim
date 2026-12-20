@@ -9,9 +9,17 @@ local stats = require "code_time_tracker.stats"
 local storage = require "code_time_tracker.storage"
 
 local REFRESH_INTERVAL_MS = 30 * 1000
-local MARKER = "⏱?"
+local UNAVAILABLE_TEXT = "Code Time Tracker: unavailable"
 local SESSION_WRITTEN_EVENT = "CodeTimeTrackerSessionWritten"
 local WATCH_AUGROUP = "CodeTimeTrackerStatusline"
+
+M.PERIOD_LABELS = {
+  total = "Total",
+  today = "Today",
+  week = "This Week",
+  month = "This Month",
+  year = "This Year",
+}
 
 local timer = nil
 local cache = nil
@@ -29,25 +37,78 @@ local function statusline_enabled()
   return type(cfg.statusline) == "table" and cfg.statusline.enabled ~= false
 end
 
---- Format a duration for the statusline.
+---@param seconds any
+---@return integer normalised
+local function normalize_seconds(seconds)
+  if type(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 or seconds == math.huge then
+    return 0
+  end
+  return math.floor(seconds)
+end
+
+--- Fixed-width clock duration HH:mm:ss (family status bar format).
 ---@param seconds integer
 ---@return string
-function M.format_duration(seconds)
-  if type(seconds) ~= "number" or seconds <= 0 then
-    return "0m"
+function M.format_clock(seconds)
+  local total = normalize_seconds(seconds)
+  local hours = math.floor(total / 3600)
+  local minutes = math.floor((total % 3600) / 60)
+  local rest = total % 60
+  return string.format("%02d:%02d:%02d", hours, minutes, rest)
+end
+
+--- Compact human duration (family statistics panel format): "2h 2m 17s", "51m 37s", "37s", "0s".
+---@param seconds integer
+---@return string
+function M.format_compact(seconds)
+  local total = normalize_seconds(seconds)
+  local hours = math.floor(total / 3600)
+  local minutes = math.floor((total % 3600) / 60)
+  local rest = total % 60
+  if hours > 0 then
+    return string.format("%dh %dm %ds", hours, minutes, rest)
   end
-  seconds = math.floor(seconds)
-  local days = math.floor(seconds / 86400)
-  if days >= 1 then
-    local hours = math.floor((seconds % 86400) / 3600)
-    return string.format("%dd%dh", days, hours)
+  if minutes > 0 then
+    return string.format("%dm %ds", minutes, rest)
   end
-  local hours = math.floor(seconds / 3600)
-  if hours >= 1 then
-    local minutes = math.floor((seconds % 3600) / 60)
-    return string.format("%dh%dm", hours, minutes)
+  return string.format("%ds", rest)
+end
+
+---@param value string
+---@return string trimmed
+local function trim_trailing_zeros(value)
+  if not value:find(".", 1, true) then
+    return value
   end
-  return string.format("%dm", math.floor(seconds / 60))
+  local trimmed = value:gsub("0+$", "")
+  trimmed = trimmed:gsub("%.$", "")
+  return trimmed
+end
+
+--- Family share format: 2 decimals, extra precision for tiny positive shares, trailing zeros trimmed.
+---@param part integer
+---@param total integer
+---@return string
+function M.format_percent(part, total)
+  if
+    type(part) ~= "number"
+    or type(total) ~= "number"
+    or part ~= part
+    or total ~= total
+    or part == math.huge
+    or total == math.huge
+    or total <= 0
+    or part <= 0
+  then
+    return "0%"
+  end
+  local percent = (part / total) * 100
+  local decimals = math.min(6, math.max(2, math.ceil(-math.log10(percent)) + 1))
+  local fixed = string.format("%." .. decimals .. "f", percent)
+  if tonumber(fixed) == 0 and percent > 0 then
+    return "<" .. string.format("%.6f", 10 ^ -6) .. "%"
+  end
+  return trim_trailing_zeros(fixed) .. "%"
 end
 
 ---@param summary table
@@ -64,27 +125,28 @@ end
 --- The statusline component.
 ---
 --- Returns a plain-text string without escape sequences. Returns `""` when the
---- statusline component is disabled and the unavailable marker `⏱?` when the
---- shared database cannot be read. Never opens the database.
+--- statusline component is disabled and `Code Time Tracker: unavailable` when
+--- the shared database cannot be read. Never opens the database.
 ---@return string
 function M.component()
   if not statusline_enabled() then
     return ""
   end
   if cache == nil then
-    return MARKER
+    return UNAVAILABLE_TEXT
   end
-  return cache.text or MARKER
+  return cache.text or UNAVAILABLE_TEXT
 end
 
----@return { ok: boolean, text?: string, err?: string } cached
+---@param err? string
+---@return { ok: boolean, text: string, err?: string } cached
 local function unavailable(err)
-  cache = { ok = false, text = MARKER, err = err }
-  return { ok = false, text = MARKER, err = err }
+  cache = { ok = false, text = UNAVAILABLE_TEXT, err = err }
+  return { ok = false, text = UNAVAILABLE_TEXT, err = err }
 end
 
 --- Refresh the cached statusline value.
----@return { ok: boolean, text?: string, err?: string }
+---@return { ok: boolean, text: string, err?: string }
 function M.refresh()
   if not statusline_enabled() then
     cache = { ok = true, text = "" }
@@ -108,7 +170,9 @@ function M.refresh()
 
   local summary = stats.summary { db = opened.db }
   storage.close(opened.db)
-  local text = "⏱ " .. M.format_duration(scope_seconds(summary, cfg.statusline.scope))
+  local scope = cfg.statusline.scope
+  local label = M.PERIOD_LABELS[scope] or M.PERIOD_LABELS.today
+  local text = label .. ": " .. M.format_clock(scope_seconds(summary, scope))
   cache = { ok = true, text = text }
   return { ok = true, text = text }
 end

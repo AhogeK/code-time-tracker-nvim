@@ -204,7 +204,7 @@ local function accumulate_raw(sessions, key_of)
 end
 
 ---@param opts CttStatsOptions
----@return { total: integer, today: integer, week: integer, month: integer, year: integer }
+---@return { total: integer, daily_average: integer, today: integer, week: integer, month: integer, year: integer }
 function M.summary(opts)
   local sessions, _, _, reference_day = load_sessions(opts, false)
   local intervals = intervals_of(sessions)
@@ -212,8 +212,27 @@ function M.summary(opts)
   local week_start = period.start_of(reference_day, "week")
   local month_start = period.start_of(reference_day, "month")
   local year_start = period.start_of(reference_day, "year")
+  local total = aggregate.total(aggregate.merge(intervals))
+  local daily_average = 0
+  if #sessions > 0 then
+    local earliest_start = sessions[1].start
+    for _, session in ipairs(sessions) do
+      if session.start < earliest_start then
+        earliest_start = session.start
+      end
+    end
+    local days_since_first = math.max(
+      1,
+      math.floor(
+        (period.start_of(reference_day, "day") - period.start_of(earliest_start, "day"))
+          / SECONDS_PER_DAY
+      ) + 1
+    )
+    daily_average = math.floor(total / days_since_first)
+  end
   return {
-    total = aggregate.total(aggregate.merge(intervals)),
+    total = total,
+    daily_average = daily_average,
     today = merged_seconds(intervals, day_start, day_start + SECONDS_PER_DAY),
     week = merged_seconds(intervals, week_start, period.period_end(reference_day, "week")),
     month = merged_seconds(intervals, month_start, period.period_end(reference_day, "month")),

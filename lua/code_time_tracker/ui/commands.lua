@@ -3,13 +3,18 @@ local M = {}
 
 local connection = require "code_time_tracker.storage.connection"
 local stats = require "code_time_tracker.stats"
+local period = require "code_time_tracker.stats.period"
 local statusline = require "code_time_tracker.ui.statusline"
 local storage = require "code_time_tracker.storage"
 local sync = require "code_time_tracker.sync"
 
 local SUMMARY_FILE_TYPE = "code-time-tracker-summary"
-local SUMMARY_TITLE = "Code Time Tracker Summary"
+local SUMMARY_TITLE = "Code Time Tracker Statistics"
 local TOP_ENTRIES = 5
+local DAILY_ACTIVITY_DAYS = 366
+local SPARKLINE_DAYS = 14
+local SECONDS_PER_DAY = 86400
+local SPARK_RAMP = { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" }
 
 --- Subcommands accepted by `:CodeTimeTracker`.
 ---@type string[]
@@ -74,78 +79,237 @@ local function sync_section(db)
   return lines
 end
 
+---@param count integer
+---@return string
+local function days_label(count)
+  if count == 1 then
+    return "1 day"
+  end
+  return count .. " days"
+end
+
+---@param name string
+---@param width integer
+---@return string
+local function truncate_name(name, width)
+  if vim.fn.strdisplaywidth(name) <= width then
+    return name
+  end
+  local result = ""
+  local used = 0
+  local index = 0
+  while true do
+    local char = vim.fn.strcharpart(name, index, 1)
+    if char == "" then
+      break
+    end
+    local char_width = vim.fn.strdisplaywidth(char)
+    if used + char_width > width then
+      break
+    end
+    result = result .. char
+    used = used + char_width
+    index = index + 1
+  end
+  return result
+end
+
+---@param text string
+---@param width integer
+---@return string
+local function pad_right(text, width)
+  local padding = width - vim.fn.strdisplaywidth(text)
+  if padding <= 0 then
+    return text
+  end
+  return text .. string.rep(" ", padding)
+end
+
 ---@param lines string[]
 ---@param title string
 ---@param entries { name: string, seconds: integer }[]
-local function add_ranked(lines, title, entries)
+local function add_distribution(lines, title, entries)
   lines[#lines + 1] = ""
   lines[#lines + 1] = title
   if #entries == 0 then
-    lines[#lines + 1] = "  None recorded yet."
+    lines[#lines + 1] = "  No recorded activity."
     return
   end
+
+  local total = 0
+  for _, entry in ipairs(entries) do
+    total = total + entry.seconds
+  end
+  local displayed = {}
+  local longest = 0
   for index = 1, math.min(#entries, TOP_ENTRIES) do
     local entry = entries[index]
-    lines[#lines + 1] =
-      string.format("  %-20s %s", entry.name, statusline.format_duration(entry.seconds))
+    displayed[index] = entry
+    longest = math.max(longest, vim.fn.strdisplaywidth(entry.name))
+  end
+  local name_width = math.max(1, math.min(16, longest))
+  local columns = vim.o.columns or 80
+  local bar_width = columns - (2 + name_width + 1 + 6 + 1 + 10 + 1)
+  if bar_width < 8 then
+    bar_width = 8
+  elseif bar_width > 24 then
+    bar_width = 24
+  end
+
+  for _, entry in ipairs(displayed) do
+    local name = pad_right(truncate_name(entry.name, name_width), name_width)
+    local percent = statusline.format_percent(entry.seconds, total)
+    local duration = statusline.format_compact(entry.seconds)
+    local filled = 0
+    if total > 0 and entry.seconds > 0 then
+      filled = math.floor((entry.seconds / total) * bar_width + 0.5)
+      if filled < 1 then
+        filled = 1
+      elseif filled > bar_width then
+        filled = bar_width
+      end
+    end
+    local bar = string.rep("█", filled) .. string.rep("░", bar_width - filled)
+    lines[#lines + 1] = string.format("  %s %6s %10s %s", name, percent, duration, bar)
+  end
+end
+
+---@param days { date: string, seconds: integer }[]
+---@return string sparkline 14 cells ending on the reference day
+---@return integer max_day
+local function build_sparkline(days)
+  local values = {}
+  local start_index = math.max(1, #days - SPARKLINE_DAYS + 1)
+  for index = start_index, #days do
+    values[#values + 1] = days[index].seconds
+  end
+  while #values < SPARKLINE_DAYS do
+    table.insert(values, 1, 0)
+  end
+
+  local max_day = 0
+  for _, seconds in ipairs(values) do
+    if seconds > max_day then
+      max_day = seconds
+    end
+  end
+
+  local cells = {}
+  for index, seconds in ipairs(values) do
+    if seconds <= 0 or max_day <= 0 then
+      cells[index] = " "
+    else
+      local level = math.ceil((seconds / max_day) * #SPARK_RAMP)
+      if level < 1 then
+        level = 1
+      elseif level > #SPARK_RAMP then
+        level = #SPARK_RAMP
+      end
+      cells[index] = SPARK_RAMP[level]
+    end
+  end
+  return table.concat(cells), max_day
+end
+
+---@param lines string[]
+---@param failure { ok: boolean, code?: integer, err?: string }?
+local function add_unavailable(lines, failure)
+  lines[#lines + 1] = "Statistics unavailable"
+  if failure and is_busy(failure.code) then
+    lines[#lines + 1] = "The shared database is busy; try again."
+  else
+    lines[#lines + 1] = "The shared database is not available."
+    lines[#lines + 1] = "Open the JetBrains plugin once to create it."
+  end
+end
+
+---@param lines string[]
+---@param sync_lines string[]
+local function add_sync(lines, sync_lines)
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = "Sync"
+  for _, line in ipairs(sync_lines) do
+    lines[#lines + 1] = "  " .. line
   end
 end
 
 ---@return string content
 local function build_summary()
-  local lines = { SUMMARY_TITLE, "" }
+  local lines = {}
   local db, failure = open_database()
   if not db then
-    if failure and is_busy(failure.code) then
-      lines[#lines + 1] = "The shared database is busy; try again."
-    else
-      lines[#lines + 1] = "The shared database is not available."
-      lines[#lines + 1] = "Open the JetBrains plugin once to create it."
-    end
+    add_unavailable(lines, failure)
     return table.concat(lines, "\n")
   end
 
   local probe = storage.sessions.list(db, { limit = 1 })
   if not probe.ok then
     storage.close(db)
-    if is_busy(probe.code) then
-      lines[#lines + 1] = "The shared database is busy; try again."
-    else
-      lines[#lines + 1] = "The shared database is not available."
-      lines[#lines + 1] = "Open the JetBrains plugin once to create it."
-    end
+    add_unavailable(lines, probe)
     return table.concat(lines, "\n")
   end
 
   if #probe.rows == 0 then
-    lines[#lines + 1] = "No sessions recorded yet."
-    lines[#lines + 1] = ""
-    lines[#lines + 1] = "Sync"
-    for _, line in ipairs(sync_section(db)) do
-      lines[#lines + 1] = "  " .. line
-    end
+    local sync_lines = sync_section(db)
     storage.close(db)
+    lines[#lines + 1] = "No coding activity recorded yet"
+    lines[#lines + 1] =
+      "Edit files in Neovim to start tracking. Statistics appear here after the first tracked session."
+    add_sync(lines, sync_lines)
     return table.concat(lines, "\n")
   end
 
   local summary = stats.summary { db = db }
   local languages = stats.languages { db = db, start = 0 }
   local projects = stats.projects { db = db, start = 0 }
+  local now = period.parse(os.date "%Y-%m-%dT%H:%M:%S") or 0
+  local today_start = period.start_of(now, "day")
+  local heatmap = stats.heatmap {
+    db = db,
+    start = today_start - (DAILY_ACTIVITY_DAYS - 1) * SECONDS_PER_DAY,
+    ["end"] = today_start + SECONDS_PER_DAY,
+  }
+  local streaks = stats.streaks { db = db }
   local sync_lines = sync_section(db)
   storage.close(db)
 
-  lines[#lines + 1] = "Today:   " .. statusline.format_duration(summary.today)
-  lines[#lines + 1] = "Week:    " .. statusline.format_duration(summary.week)
-  lines[#lines + 1] = "Month:   " .. statusline.format_duration(summary.month)
-  lines[#lines + 1] = "Year:    " .. statusline.format_duration(summary.year)
-  lines[#lines + 1] = "Total:   " .. statusline.format_duration(summary.total)
-  add_ranked(lines, "Top languages", languages)
-  add_ranked(lines, "Top projects", projects)
-  lines[#lines + 1] = ""
-  lines[#lines + 1] = "Sync"
-  for _, line in ipairs(sync_lines) do
-    lines[#lines + 1] = "  " .. line
+  local active_days = 0
+  for _, day in ipairs(heatmap.days) do
+    if day.seconds > 0 then
+      active_days = active_days + 1
+    end
   end
+  local sparkline, max_day = build_sparkline(heatmap.days)
+
+  lines[#lines + 1] = "Summary"
+  local cards = {
+    { "Today", summary.today },
+    { "Daily Avg", summary.daily_average or 0 },
+    { "This Week", summary.week },
+    { "This Month", summary.month },
+    { "This Year", summary.year },
+    { "Total", summary.total },
+  }
+  for _, card in ipairs(cards) do
+    lines[#lines + 1] = string.format("  %-12s %s", card[1], statusline.format_compact(card[2]))
+  end
+
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = "Yearly Coding Activity"
+  lines[#lines + 1] = string.format(
+    "  Total Active Days: %d · Max Streak: %s · Current Streak: %s",
+    active_days,
+    days_label(streaks.max),
+    days_label(streaks.current)
+  )
+  lines[#lines + 1] = "  Last 14 days (max "
+    .. statusline.format_compact(max_day)
+    .. "):  "
+    .. sparkline
+
+  add_distribution(lines, "Languages", languages)
+  add_distribution(lines, "Projects", projects)
+  add_sync(lines, sync_lines)
   return table.concat(lines, "\n")
 end
 
@@ -166,7 +330,8 @@ local function open_summary_buffer()
   if ok then
     content = built
   else
-    content = "The Code Time Tracker summary could not be read: " .. tostring(built)
+    content = "Statistics unavailable\nThe Code Time Tracker summary could not be read: "
+      .. tostring(built)
   end
 
   local buf = vim.api.nvim_create_buf(false, true)

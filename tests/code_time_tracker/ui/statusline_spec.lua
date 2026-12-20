@@ -49,7 +49,7 @@ describe("code_time_tracker.ui.statusline", function()
 
   it("shouldShowTheConfiguredScope when scope changes", function()
     local by_scope = {
-      today = 45 * 60,
+      today = 5400,
       week = 3 * 3600 + 25 * 60,
       month = 2 * 86400 + 3 * 3600,
       year = 0,
@@ -66,18 +66,18 @@ describe("code_time_tracker.ui.statusline", function()
     end
 
     local expected = {
-      today = "45m",
-      week = "3h25m",
-      month = "2d3h",
-      year = "0m",
-      total = "4h0m",
+      today = "Today: 01:30:00",
+      week = "This Week: 03:25:00",
+      month = "This Month: 51:00:00",
+      year = "This Year: 00:00:00",
+      total = "Total: 04:00:00",
     }
     for scope, text in pairs(expected) do
       tracker.setup { statusline = { enabled = true, scope = scope }, database_path = path }
       local refreshed = statusline.refresh()
       assert.is_true(refreshed.ok, refreshed.err)
-      assert.truthy(statusline.component():find(text, 1, true))
-      assert.are.equal(text, statusline.format_duration(by_scope[scope]))
+      assert.are.equal(text, statusline.component())
+      assert.are.equal(text, refreshed.text)
     end
   end)
 
@@ -88,6 +88,23 @@ describe("code_time_tracker.ui.statusline", function()
     assert.are.equal("2d3h", statusline.format_duration(2 * 86400 + 3 * 3600))
   end)
 
+  it("shouldFormatCompactDurations when given seconds", function()
+    assert.are.equal("2h 2m 17s", statusline.format_compact(7337))
+    assert.are.equal("51m 37s", statusline.format_compact(3097))
+    assert.are.equal("37s", statusline.format_compact(37))
+    assert.are.equal("0s", statusline.format_compact(0))
+    assert.are.equal("1h 0m 0s", statusline.format_compact(3600))
+    assert.are.equal("0s", statusline.format_compact(-1))
+  end)
+
+  it("shouldFormatPercents when given a part and a total", function()
+    assert.are.equal("50%", statusline.format_percent(50, 100))
+    assert.are.equal("12.5%", statusline.format_percent(1, 8))
+    assert.are.equal("0.5%", statusline.format_percent(1, 200))
+    assert.are.equal("0%", statusline.format_percent(0, 100))
+    assert.are.equal("0%", statusline.format_percent(50, 0))
+  end)
+
   it("shouldNotTouchTheDatabase when the component is evaluated", function()
     tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
     local inserted = insert_row(db)
@@ -95,7 +112,7 @@ describe("code_time_tracker.ui.statusline", function()
     local refreshed = statusline.refresh()
     assert.is_true(refreshed.ok, refreshed.err)
     local cached = statusline.component()
-    assert.truthy(cached ~= "")
+    assert.are.equal("Today: 00:30:00", cached)
 
     -- After the cache is populated, the database must not be opened again by
     -- the component, even when the database is gone.
@@ -110,7 +127,7 @@ describe("code_time_tracker.ui.statusline", function()
     assert.are.equal(cached, value)
   end)
 
-  it("shouldShowDistinctMarker when the database is unavailable", function()
+  it("shouldShowUnavailableText when the database is unavailable", function()
     tracker.setup {
       statusline = { enabled = true, scope = "today" },
       database_path = fixture.directory() .. "/does-not-exist.db",
@@ -118,9 +135,8 @@ describe("code_time_tracker.ui.statusline", function()
     local refreshed = statusline.refresh()
 
     assert.is_false(refreshed.ok)
-    local text = statusline.component()
-    assert.truthy(text ~= "" and text ~= "0m")
-    assert.truthy(text:find("⏱?", 1, true))
+    assert.are.equal("Code Time Tracker: unavailable", refreshed.text)
+    assert.are.equal("Code Time Tracker: unavailable", statusline.component())
   end)
 
   it("shouldStopRefreshing when stop is called", function()
@@ -137,15 +153,15 @@ describe("code_time_tracker.ui.statusline", function()
       return { today = today, week = today, month = today, year = today, total = today }
     end
     statusline.refresh()
-    assert.are.equal("⏱ 30m", statusline.component())
+    assert.are.equal("Today: 00:30:00", statusline.component())
 
     today = 60 * 60
     vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionWritten" })
-    assert.are.equal("⏱ 1h0m", statusline.component())
+    assert.are.equal("Today: 01:00:00", statusline.component())
 
     statusline.stop()
     today = 2 * 60 * 60
     vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionWritten" })
-    assert.are.equal("⏱ 1h0m", statusline.component())
+    assert.are.equal("Today: 01:00:00", statusline.component())
   end)
 end)
