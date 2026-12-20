@@ -24,12 +24,9 @@ describe("code_time_tracker.ui.highlights", function()
 
   it("shouldReapplyAfterAColorschemeChange when the scheme clears highlights", function()
     highlights.setup()
+    -- A theme override is cleared by the next colorscheme; the default link returns.
+    vim.api.nvim_set_hl(0, "CodeTimeTrackerTitle", { fg = 0xff0000 })
     vim.cmd "colorscheme habamax"
-    assert.are.equal(
-      "Title",
-      vim.api.nvim_get_hl(0, { name = "CodeTimeTrackerTitle", link = true }).link
-    )
-    vim.cmd "colorscheme vim"
     assert.are.equal(
       "Title",
       vim.api.nvim_get_hl(0, { name = "CodeTimeTrackerTitle", link = true }).link

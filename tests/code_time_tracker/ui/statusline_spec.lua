@@ -118,7 +118,11 @@ describe("code_time_tracker.ui.statusline", function()
 
   it("shouldNotTouchTheDatabase when the component is evaluated", function()
     tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
-    local inserted = insert_row(db)
+    local date = os.date "%Y-%m-%d"
+    local inserted = insert_row(db, {
+      start_time = date .. "T00:00:00",
+      end_time = date .. "T00:30:00",
+    })
     assert.is_true(inserted.ok, inserted.err)
     local refreshed = statusline.refresh()
     assert.is_true(refreshed.ok, refreshed.err)
