@@ -99,6 +99,12 @@ function M.sync_once(opts)
     server_url = server_url,
   }
 
+  local registered = client.register(base)
+  if not registered.ok then
+    storage.close(db)
+    return with_count({ ok = false, pushed = 0 }, "pulled", 0, registered)
+  end
+
   local first_pull = client.pull(base)
   local pulled = first_pull.applied or 0
   if not first_pull.ok then

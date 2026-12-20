@@ -33,6 +33,10 @@ local function push_ok(next_cursor)
   return { status = 200, headers = {}, body = envelope { nextCursor = next_cursor or 1 } }
 end
 
+local function device_ok()
+  return { status = 200, headers = {}, body = envelope { id = "installation-1" } }
+end
+
 local function make_row(overrides)
   local row = {
     session_uuid = "11111111-1111-4111-8111-111111111111",
@@ -135,6 +139,7 @@ describe("code_time_tracker.sync", function()
       deleted = false,
     }
     local responses = {
+      device_ok(),
       pull_page({ remote_change }, 5, false),
       push_ok(6),
       pull_page({}, 5, false),
@@ -149,11 +154,17 @@ describe("code_time_tracker.sync", function()
     assert.is_true(result.ok, result.err)
     assert.are.equal(1, result.pulled)
     assert.are.equal(1, result.pushed)
-    assert.are.equal(3, #calls)
-    assert.is_truthy(calls[1].url:find("/api/v1/sync/pull", 1, true))
-    assert.is_truthy(calls[2].url:find("/api/v1/sync/push", 1, true))
-    assert.is_truthy(calls[3].url:find("/api/v1/sync/pull", 1, true))
-    assert.are.equal(5, vim.json.decode(calls[3].body).lastPulledChangeId)
+    assert.are.equal(4, #calls)
+    assert.are.equal("POST", calls[1].method)
+    assert.is_truthy(calls[1].url:find("/api/v1/devices", 1, true))
+    local registration = vim.json.decode(calls[1].body)
+    assert.are.equal("installation-1", registration.deviceId)
+    assert.are.equal("Neovim", registration.ideName)
+    assert.are.equal("Bearer " .. API_KEY, calls[1].headers["Authorization"])
+    assert.is_truthy(calls[2].url:find("/api/v1/sync/pull", 1, true))
+    assert.is_truthy(calls[3].url:find("/api/v1/sync/push", 1, true))
+    assert.is_truthy(calls[4].url:find("/api/v1/sync/pull", 1, true))
+    assert.are.equal(5, vim.json.decode(calls[4].body).lastPulledChangeId)
 
     local pushed = connection.query(
       db,
@@ -167,6 +178,31 @@ describe("code_time_tracker.sync", function()
       { "33333333-3333-4333-8333-333333333333" }
     )
     assert.are.equal("remote-proj", applied.rows[1].project_name)
+  end)
+
+  it("shouldStopTheRound when device registration fails", function()
+    plugin.setup { server_url = SERVER_URL }
+    assert.is_true(credentials.write(API_KEY).ok)
+    http.set_transport(function(req)
+      calls[#calls + 1] = req
+      return {
+        status = 401,
+        headers = {},
+        body = vim.json.encode {
+          code = "AUTH_020",
+          message = "API key invalid or expired",
+          timestamp = 1787653800000,
+        },
+      }
+    end)
+
+    local result = sync.sync_once()
+
+    assert.is_false(result.ok)
+    assert.are.equal("AUTH_020", result.code)
+    assert.are.equal("reauthenticate", result.action)
+    assert.are.equal(1, #calls)
+    assert.is_truthy(calls[1].url:find("/api/v1/devices", 1, true))
   end)
 
   it("shouldDegradeWithoutLosingRows when SQLite is busy during the round", function()
