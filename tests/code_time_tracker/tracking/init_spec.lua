@@ -315,4 +315,75 @@ describe("code_time_tracker.tracking", function()
     assert.is_true(tracker.stop_tracking().ok)
     assert.is_nil(tracking.current())
   end)
+
+  it("shouldEmitSessionWritten when a session is flushed", function()
+    local emitted = 0
+    local group = vim.api.nvim_create_augroup("CttSpecSessionWritten", { clear = true })
+    vim.api.nvim_create_autocmd("User", {
+      group = group,
+      pattern = "CodeTimeTrackerSessionWritten",
+      callback = function()
+        emitted = emitted + 1
+      end,
+    })
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_true(tracking.stop().ok)
+    vim.api.nvim_del_augroup_by_id(group)
+
+    assert.are.equal(1, emitted)
+    assert.are.equal(1, #storage.sessions.list(db).rows)
+  end)
+
+  it("shouldNotEmitSessionWritten when the flush fails", function()
+    local emitted = 0
+    local group = vim.api.nvim_create_augroup("CttSpecSessionWritten", { clear = true })
+    vim.api.nvim_create_autocmd("User", {
+      group = group,
+      pattern = "CodeTimeTrackerSessionWritten",
+      callback = function()
+        emitted = emitted + 1
+      end,
+    })
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+
+    local locked = connection.execute(db, "BEGIN EXCLUSIVE")
+    assert.is_true(locked.ok, locked.err)
+    local stopped = tracking.stop()
+    connection.execute(db, "ROLLBACK")
+    vim.api.nvim_del_augroup_by_id(group)
+
+    assert.is_false(stopped.ok)
+    assert.are.equal(0, emitted)
+    assert.are.equal(0, #storage.sessions.list(db).rows)
+  end)
+
+  it("shouldRefreshTheStatusline when a session is flushed", function()
+    local statusline = require "code_time_tracker.ui.statusline"
+    local original_refresh = statusline.refresh
+    local calls = 0
+    statusline.refresh = function()
+      calls = calls + 1
+      return { ok = true }
+    end
+
+    local ok, err = pcall(function()
+      local buf = make_buffer(project_dir .. "/main.lua", "lua")
+      vim.api.nvim_set_current_buf(buf)
+      assert.is_true(tracking.start().ok)
+      vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+      assert.is_true(tracking.stop().ok)
+      assert.truthy(calls >= 1)
+    end)
+    statusline.refresh = original_refresh
+    if not ok then
+      error(err)
+    end
+  end)
 end)

@@ -85,25 +85,39 @@ local function insert_row(row)
   return false, false, result.err
 end
 
+--- Notify the UI layer that at least one session row was persisted.
+local function notify_session_written()
+  vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionWritten" })
+end
+
 --- Write every pending row.
 ---
 --- Retryable (busy) rows stay pending for the next timer tick; a non-retryable
 --- failure drops the row and is remembered so `M.stop()` can report it.
 ---@return string? err The error of the row that could not be written yet.
 local function flush_pending()
+  local written = false
+  local function finish(err)
+    if written then
+      notify_session_written()
+    end
+    return err
+  end
+
   while #state.pending > 0 do
     local entry = state.pending[1]
     local ok, retryable, err = insert_row(entry.row)
     if ok then
       table.remove(state.pending, 1)
+      written = true
     elseif retryable then
-      return err or "shared database is busy"
+      return finish(err or "shared database is busy")
     else
       table.remove(state.pending, 1)
       state.last_error = err or "failed to write a session row"
     end
   end
-  return nil
+  return finish(nil)
 end
 
 --- Open a session for the current activity if none is open.

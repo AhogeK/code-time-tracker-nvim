@@ -10,9 +10,12 @@ local storage = require "code_time_tracker.storage"
 
 local REFRESH_INTERVAL_MS = 30 * 1000
 local MARKER = "⏱?"
+local SESSION_WRITTEN_EVENT = "CodeTimeTrackerSessionWritten"
+local WATCH_AUGROUP = "CodeTimeTrackerStatusline"
 
 local timer = nil
 local cache = nil
+local watch_group_id = nil
 
 --- The effective configuration after `setup()` ran.
 ---@return CodeTimeTrackerConfig
@@ -129,14 +132,32 @@ local function ensure_timer()
   timer = handle
 end
 
---- Start the refresh timer if it is not already running.
+local function ensure_watch()
+  if watch_group_id ~= nil then
+    return
+  end
+  local group_id = vim.api.nvim_create_augroup(WATCH_AUGROUP, { clear = true })
+  vim.api.nvim_create_autocmd("User", {
+    group = group_id,
+    pattern = SESSION_WRITTEN_EVENT,
+    callback = function()
+      M.refresh()
+    end,
+  })
+  watch_group_id = group_id
+end
+
+--- Start the refresh timer and the session-written watcher if they are not
+--- already running.
 function M.start()
   if statusline_enabled() then
     ensure_timer()
+    ensure_watch()
   end
 end
 
---- Stop the refresh timer and drop every handle. Idempotent.
+--- Stop the refresh timer and the session-written watcher and drop every
+--- handle. Idempotent.
 ---@return { ok: boolean }
 function M.stop()
   if timer ~= nil then
@@ -146,6 +167,11 @@ function M.stop()
       handle:stop()
       handle:close()
     end
+  end
+  if watch_group_id ~= nil then
+    local group_id = watch_group_id
+    watch_group_id = nil
+    pcall(vim.api.nvim_del_augroup_by_id, group_id)
   end
   return { ok = true }
 end
