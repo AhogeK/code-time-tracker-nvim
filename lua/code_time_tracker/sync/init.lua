@@ -142,26 +142,69 @@ function M.sync_once(opts)
   return { ok = true, pulled = pulled, pushed = pushed }
 end
 
---- Run `sync_once` on an interval.
----@param interval_ms integer
-function M.start(interval_ms)
-  M.stop()
+--- The augroup id of the exit hook that stops the timer; nil while not running.
+---@type integer?
+local exit_group_id = nil
+
+--- The configured interval and a generation counter so a stale timer callback
+--- cannot re-arm after stop().
+---@type integer?
+local interval_ms = nil
+local generation = 0
+
+--- Arm a one-shot timer; the next round is scheduled `interval_ms` after the
+--- previous round finished (a fixed delay, matching the JetBrains scheduler).
+local function arm()
   local uv = vim.uv or vim.loop
   local handle = uv.new_timer()
   if not handle then
     return
   end
+  local armed = generation
   handle:start(
     interval_ms,
-    interval_ms,
+    0,
     vim.schedule_wrap(function()
+      if armed ~= generation then
+        return
+      end
+      if not handle:is_closing() then
+        handle:stop()
+        handle:close()
+      end
+      timer = nil
       M.sync_once()
+      if armed == generation then
+        arm()
+      end
     end)
   )
   timer = handle
 end
 
+--- Run `sync_once` every `interval_ms` milliseconds (fixed delay).
+---@param interval_ms_arg integer
+function M.start(interval_ms_arg)
+  M.stop()
+  interval_ms = interval_ms_arg
+  generation = generation + 1
+  arm()
+  exit_group_id = vim.api.nvim_create_augroup("CodeTimeTrackerSyncTimer", { clear = true })
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = exit_group_id,
+    callback = function()
+      M.stop()
+    end,
+  })
+end
+
 function M.stop()
+  generation = generation + 1
+  interval_ms = nil
+  if exit_group_id ~= nil then
+    pcall(vim.api.nvim_del_augroup_by_id, exit_group_id)
+    exit_group_id = nil
+  end
   if not timer then
     return
   end
@@ -170,6 +213,12 @@ function M.stop()
     timer:close()
   end
   timer = nil
+end
+
+--- Whether the periodic timer is running.
+---@return boolean
+function M.running()
+  return timer ~= nil
 end
 
 return M

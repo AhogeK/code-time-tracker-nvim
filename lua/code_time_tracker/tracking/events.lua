@@ -1,8 +1,10 @@
 -- Editor activity listener for the Code Time Tracker.
 
 ---@class CttActivity
----@field at_ms integer Monotonic milliseconds from vim.uv.now()
+---@field at_ms integer Monotonic milliseconds from clock.now_ms()
 ---@field kind string "cursor" | "text" | "insert_leave" | "buf_enter" | "win_enter" | "scroll" | "save"
+
+local clock = require "code_time_tracker.clock"
 
 local M = {}
 
@@ -35,7 +37,7 @@ function M.start(on_activity)
     vim.api.nvim_create_autocmd(spec.event, {
       group = group_id,
       callback = function()
-        on_activity { at_ms = vim.uv.now(), kind = kind }
+        on_activity { at_ms = clock.now_ms(), kind = kind }
       end,
     })
   end

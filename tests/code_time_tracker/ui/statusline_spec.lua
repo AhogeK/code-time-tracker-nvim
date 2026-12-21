@@ -213,6 +213,68 @@ describe("code_time_tracker.ui.statusline", function()
     end
   end)
 
+  it("shouldStop crediting idle time after the idle threshold", function()
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    stats.summary = function()
+      return { today = 3600, week = 3600, month = 3600, year = 3600, total = 3600 }
+    end
+    statusline.refresh()
+    assert.are.equal("Today: 01:00:00", statusline.component())
+
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    local now = vim.uv.now()
+    tracking.current = function()
+      return {
+        start_mono_ms = now - 200 * 1000,
+        last_activity_ms = now - 190 * 1000,
+        start_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 200),
+      }
+    end
+    local ok, err = pcall(function()
+      -- 10s of activity plus the 60s idle credit; the remaining 130s of idleness are not credited.
+      assert.are.equal("Today: 01:01:10", statusline.component())
+    end)
+    tracking.current = original_current
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
+  it("shouldIgnore an idle session whose capped end is before the current window", function()
+    local clock = require "code_time_tracker.clock"
+    clock.set {
+      now_timestamp = function()
+        return "2026-12-22T00:00:05"
+      end,
+    }
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    stats.summary = function()
+      return { today = 0, week = 0, month = 0, year = 0, total = 0 }
+    end
+    statusline.refresh()
+
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    local now = vim.uv.now()
+    tracking.current = function()
+      return {
+        start_mono_ms = now - 305 * 1000,
+        last_activity_ms = now - 125 * 1000,
+        start_time = "2026-12-21T23:55:00",
+      }
+    end
+    local ok, err = pcall(function()
+      -- The idle cap ends the session at 23:59:00 (yesterday): nothing is credited to today.
+      assert.are.equal("Today: 00:00:00", statusline.component())
+    end)
+    tracking.current = original_current
+    clock.set(nil)
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
   it(
     "shouldClip the live seconds to the current day when the session started before midnight",
     function()

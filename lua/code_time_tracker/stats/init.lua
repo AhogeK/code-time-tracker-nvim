@@ -43,6 +43,7 @@
 --- `end_time <= start_time` or a span longer than 7 days (the VS Code
 --- `MAX_SESSION_SPAN_MS` guard, `src/stats/statistics.ts:39`) are skipped.
 local storage = require "code_time_tracker.storage"
+local clock = require "code_time_tracker.clock"
 local period = require "code_time_tracker.stats.period"
 local aggregate = require "code_time_tracker.stats.aggregate"
 local language_display = require "code_time_tracker.stats.language_display"
@@ -77,7 +78,7 @@ local WEEKDAY_NAMES = {
 
 ---@return integer seconds
 local function current_seconds()
-  return period.parse(os.date "%Y-%m-%dT%H:%M:%S") or 0
+  return period.parse(clock.now_timestamp()) or 0
 end
 
 --- Resolve the half-open window and its reference day.

@@ -57,4 +57,10 @@ M.statusline = { enabled = true, scope = "today" }
 ---@type string
 M.log_level = "info"
 
+--- Periodic sync interval in minutes. Zero disables the timer; the family
+--- default is a fixed 5-minute delay between rounds. Sync also requires a
+--- server URL and a stored API key.
+---@type integer
+M.sync_interval_minutes = 5
+
 return M
