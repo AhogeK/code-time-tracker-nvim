@@ -172,18 +172,18 @@ every redraw and never touches the database: a cached value is refreshed on
 a 30-second poll while no session is open, when a session starts (the `User`
 event `CodeTimeTrackerSessionStarted`, so rows another client persisted
 before it opened are folded in) and when a session row is written. While a
-session is open the database baseline stays fixed and only the live seconds
-are added, so rows another client (for example a JetBrains IDE) persists
-meanwhile are folded in when the session ends — the fixed baseline plus live
-ticker rule of the JetBrains widget — instead of counting an overlapping
-window twice. A failed database read is not retried on every one-second tick. The live seconds of the
-open session are added on top, clipped to the configured scope's period
+session is open the database baseline stays fixed and the live seconds of
+the open session are added on top, clipped to the configured scope's period
 window (day, ISO week, month or year) so the displayed figure matches what
-the database will count; the statusline is redrawn every second while a
-session is open so the clock advances during work like the family status
-bars. When the period window rolls over (midnight, ISO week start, month or
-year start) the cache reloads within one second, so `Today` resets to the new
-day without restarting Neovim.
+the database will count: the fixed baseline plus live ticker rule of the
+JetBrains widget, where rows another client (for example a JetBrains IDE)
+persists meanwhile are folded in when the session ends instead of counting
+an overlapping window twice. A failed database read is retried at the
+30-second poll cadence, not on every one-second tick. The statusline is
+redrawn every second while a session is open so the clock advances during
+work like the family status bars. When the period window rolls over
+(midnight, ISO week start, month or year start) the cache reloads within one
+second, so `Today` resets without restarting Neovim.
 
 A rollover also fires the `User` event `CodeTimeTrackerPeriodReset` once per
 changed period, with `data.period` set to "today", "week", "month" or "year"
@@ -196,6 +196,17 @@ and "year"). Subscribe like any other User event:
       callback = function(args)
         local period = args.data and args.data.period
       end,
+    })
+<
+
+`CodeTimeTrackerSessionStarted` is fired once whenever a new session opens
+(first activity after an idle gap, a scope switch or a fresh start) and
+carries no data. Subscribe the same way:
+
+>vim
+    vim.api.nvim_create_autocmd("User", {
+      pattern = "CodeTimeTrackerSessionStarted",
+      callback = function() end,
     })
 <
 

@@ -45,6 +45,9 @@ local watch_group_id = nil
 -- nil when the last read happened with no session open. Tracked separately from
 -- `cache` so a failed read is not retried on every one-second tick.
 local baseline_session_mono = nil
+-- Monotonic milliseconds of the last baseline read attempt, so a failed read is
+-- retried at the 30-second poll cadence instead of on every one-second tick.
+local baseline_read_ms = nil
 
 --- The effective configuration after `setup()` ran.
 ---@return CodeTimeTrackerConfig
@@ -226,12 +229,14 @@ end
 function M.refresh()
   if not statusline_enabled() then
     baseline_session_mono = nil
+    baseline_read_ms = nil
     cache = { ok = true, label = "", seconds = 0 }
     return { ok = true, text = "" }
   end
 
   local current = require("code_time_tracker.tracking").current()
   baseline_session_mono = current ~= nil and current.start_mono_ms or nil
+  baseline_read_ms = clock.now_ms()
   local cfg = config()
   local opened = storage.open {
     path = cfg.database_path,
@@ -297,7 +302,15 @@ function M.tick()
     end
   end
   local current = require("code_time_tracker.tracking").current()
-  local baseline_stale = current ~= nil and baseline_session_mono ~= current.start_mono_ms
+  local baseline_stale = false
+  if current ~= nil then
+    if baseline_session_mono ~= current.start_mono_ms then
+      baseline_stale = true
+    elseif cache == nil or not cache.ok then
+      baseline_stale = baseline_read_ms == nil
+        or clock.now_ms() - baseline_read_ms >= REFRESH_INTERVAL_MS
+    end
+  end
   if scope_rolled_over or baseline_stale then
     M.refresh()
   end
