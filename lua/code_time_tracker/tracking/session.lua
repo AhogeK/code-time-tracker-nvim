@@ -21,6 +21,8 @@
 ---@field start_time string
 ---@field end_time string
 
+local clock = require "code_time_tracker.clock"
+
 local M = {}
 
 ---@param value string
@@ -92,6 +94,23 @@ function M.is_idle(state, now_ms, threshold_ms)
   return now_ms - state.last_activity_ms >= threshold_ms
 end
 
+--- Build the storage row for a closed session.
+---@param state CttSessionState
+---@param end_timestamp string
+---@return CttSessionRow
+local function build_row(state, end_timestamp)
+  return {
+    session_uuid = state.session_uuid,
+    project_name = state.project_name,
+    language = state.language,
+    platform = state.platform,
+    ide_name = state.ide_name,
+    ide_version = state.ide_version,
+    start_time = state.start_time,
+    end_time = end_timestamp,
+  }
+end
+
 --- Close the session.
 ---@param state CttSessionState
 ---@param now_ms integer
@@ -114,21 +133,44 @@ function M.close(state, now_ms, threshold_ms)
   end
 
   local end_timestamp =
-    os.date("%Y-%m-%dT%H:%M:%S", start_epoch_s + math.floor((elapsed_ms + threshold_ms) / 1000))
-  local row = {
-    session_uuid = state.session_uuid,
-    project_name = state.project_name,
-    language = state.language,
-    platform = state.platform,
-    ide_name = state.ide_name,
-    ide_version = state.ide_version,
-    start_time = state.start_time,
-    end_time = end_timestamp,
-  }
+    clock.format_timestamp(start_epoch_s + math.floor((elapsed_ms + threshold_ms) / 1000))
+  local row = build_row(state, end_timestamp)
 
   return {
     ok = true,
     row = row,
+    end_time = end_timestamp,
+    last_modified = end_timestamp,
+  }
+end
+
+--- Close the session at the current time.
+---
+--- Language and project switches, a wiped buffer and process exit close the
+--- session where it actually ends; only the idle close credits the idle tail
+--- (last activity + threshold), matching the JetBrains clients.
+---@param state CttSessionState
+---@param now_ms integer
+---@return { ok: boolean, row?: CttSessionRow, end_time?: string, last_modified?: string, err?: string }
+function M.close_now(state, now_ms)
+  if state.last_activity_ms == nil then
+    return { ok = false, err = "cannot close a session without activity" }
+  end
+
+  local elapsed_ms = now_ms - state.start_mono_ms
+  if elapsed_ms < 0 then
+    return { ok = false, err = "session monotonic clock moved backwards" }
+  end
+
+  local start_epoch_s = parse_local_timestamp(state.start_time)
+  if start_epoch_s == nil then
+    return { ok = false, err = "invalid session start_time" }
+  end
+
+  local end_timestamp = clock.format_timestamp(start_epoch_s + math.floor(elapsed_ms / 1000))
+  return {
+    ok = true,
+    row = build_row(state, end_timestamp),
     end_time = end_timestamp,
     last_modified = end_timestamp,
   }

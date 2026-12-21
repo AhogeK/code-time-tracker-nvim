@@ -6,6 +6,7 @@
 --- pull cursor after each applied page.
 local M = {}
 
+local clock = require "code_time_tracker.clock"
 local http = require "code_time_tracker.sync.http"
 local device = require "code_time_tracker.sync.device"
 local errors = require "code_time_tracker.sync.errors"
@@ -75,7 +76,7 @@ ON CONFLICT(user_id, device_id) DO UPDATE SET
 
 ---@return string
 local function now_local()
-  return os.date "%Y-%m-%dT%H:%M:%S"
+  return clock.now_timestamp()
 end
 
 --- The family platform name for this host.

@@ -116,6 +116,10 @@ user's options over them. Every option:
                                         Default: "today".
     `log_level`                string   "debug", "info", "warn" or "error".
                                         Default: "info".
+    `sync_interval_minutes`    integer  Minutes between periodic sync rounds
+                                        (fixed delay). 0 disables the timer;
+                                        the default is 5. Sync also requires
+                                        `server_url` and a stored API key.
 
 ==============================================================================
 5. COMMANDS                                         *code-time-tracker-commands*

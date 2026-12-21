@@ -48,6 +48,7 @@ describe("code_time_tracker.tracking", function()
   end)
 
   after_each(function()
+    require("code_time_tracker.clock").set(nil)
     tracking.stop()
     if original_resolve then
       storage.identity.resolve = original_resolve
@@ -63,35 +64,167 @@ describe("code_time_tracker.tracking", function()
     fixture.cleanup(db, path)
   end)
 
-  it("shouldWriteOneRow when an edit, a buffer switch and idle happen", function()
-    local buf_a = make_buffer(project_dir .. "/main.lua", "lua")
-    local buf_b = make_buffer(project_dir .. "/other.lua", "python")
-    vim.api.nvim_set_current_buf(buf_a)
+  it(
+    "shouldWriteOneRow per project and language when an edit, a buffer switch and idle happen",
+    function()
+      local buf_a = make_buffer(project_dir .. "/main.lua", "lua")
+      local buf_b = make_buffer(project_dir .. "/other.py", "python")
+      vim.api.nvim_set_current_buf(buf_a)
 
-    local started = tracking.start()
-    assert.is_true(started.ok, started.err)
+      local started = tracking.start()
+      assert.is_true(started.ok, started.err)
+
+      vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+      vim.api.nvim_set_current_buf(buf_b)
+
+      local listed = wait_for_rows(db, 2)
+      assert.is_true(listed.ok, listed.err)
+      assert.are.equal(2, #listed.rows)
+
+      for _, row in ipairs(listed.rows) do
+        assert.are.equal("sample-project", row.project_name)
+        assert.are.equal(0, row.is_synced)
+        assert.is_string(row.user_id)
+        assert.is_true(#row.user_id > 0)
+        assert.matches(
+          "^%x%x%x%x%x%x%x%x%-%x%x%x%x%-4%x%x%x%-[89ab]%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$",
+          row.session_uuid
+        )
+        assert.matches("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d$", row.start_time)
+        assert.matches("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d$", row.end_time)
+      end
+      local languages = { listed.rows[1].language, listed.rows[2].language }
+      table.sort(languages)
+      assert.are.same({ "lua", "python" }, languages)
+      assert.is_nil(tracking.current())
+    end
+  )
+
+  it("shouldSplit the session when the filetype changes", function()
+    local buf_a = make_buffer(project_dir .. "/main.lua", "lua")
+    local buf_b = make_buffer(project_dir .. "/other.py", "python")
+    vim.api.nvim_set_current_buf(buf_a)
+    assert.is_true(tracking.start().ok)
 
     vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
     vim.api.nvim_set_current_buf(buf_b)
 
+    local listed = wait_for_rows(db, 2)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(2, #listed.rows)
+    local languages = { listed.rows[1].language, listed.rows[2].language }
+    table.sort(languages)
+    assert.are.same({ "lua", "python" }, languages)
+  end)
+
+  it("shouldSplit the session when the project changes", function()
+    local other_dir = fixture.directory() .. "/other-project"
+    vim.fn.mkdir(other_dir .. "/.git", "p")
+    local other_file = assert(io.open(other_dir .. "/main.lua", "w"))
+    other_file:close()
+    local buf_a = make_buffer(project_dir .. "/main.lua", "lua")
+    local buf_b = make_buffer(other_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf_a)
+    assert.is_true(tracking.start().ok)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    vim.api.nvim_set_current_buf(buf_b)
+
+    local listed = wait_for_rows(db, 2)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(2, #listed.rows)
+    local projects = { listed.rows[1].project_name, listed.rows[2].project_name }
+    table.sort(projects)
+    assert.are.same({ "other-project", "sample-project" }, projects)
+  end)
+
+  it("shouldNotTrack an unnamed scratch buffer when activity happens", function()
+    local scratch = vim.api.nvim_create_buf(false, true)
+    created_buffers[#created_buffers + 1] = scratch
+    vim.api.nvim_set_current_buf(scratch)
+    assert.is_true(tracking.start().ok)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+
+    assert.is_nil(tracking.current())
+  end)
+
+  it("shouldKeep the session when another buffer of the same filetype is wiped", function()
+    local buf_a = make_buffer(project_dir .. "/main.lua", "lua")
+    local buf_b = make_buffer(project_dir .. "/other.lua", "lua")
+    vim.api.nvim_set_current_buf(buf_a)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
     assert.is_truthy(tracking.current())
-    local listed = wait_for_rows(db, 1)
+
+    vim.api.nvim_buf_delete(buf_b, { force = true })
+
+    assert.is_truthy(tracking.current())
+    assert.are.equal(0, #storage.sessions.list(db).rows)
+  end)
+
+  it("shouldEnd the split row at the split time instead of the idle tail", function()
+    local clock = require "code_time_tracker.clock"
+    local now_ms = 5000000
+    clock.set {
+      now_ms = function()
+        return now_ms
+      end,
+      now_timestamp = function()
+        return "2026-12-21T10:00:00"
+      end,
+    }
+    local buf_a = make_buffer(project_dir .. "/main.lua", "lua")
+    local buf_b = make_buffer(project_dir .. "/other.py", "python")
+    vim.api.nvim_set_current_buf(buf_a)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+
+    now_ms = now_ms + 30 * 1000
+    vim.api.nvim_set_current_buf(buf_b)
+
+    local listed = storage.sessions.list(db)
     assert.is_true(listed.ok, listed.err)
     assert.are.equal(1, #listed.rows)
+    assert.are.equal("lua", listed.rows[1].language)
+    -- 30 seconds of activity, and no idle tail: the split ends where it happens.
+    assert.are.equal("2026-12-21T10:00:30", listed.rows[1].end_time)
+  end)
 
-    local row = listed.rows[1]
-    assert.are.equal("lua", row.language)
-    assert.are.equal("sample-project", row.project_name)
-    assert.are.equal(0, row.is_synced)
-    assert.is_string(row.user_id)
-    assert.is_true(#row.user_id > 0)
-    assert.matches(
-      "^%x%x%x%x%x%x%x%x%-%x%x%x%x%-4%x%x%x%-[89ab]%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$",
-      row.session_uuid
-    )
-    assert.matches("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d$", row.start_time)
-    assert.matches("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d$", row.end_time)
+  it("shouldFlush the open session when its buffer is wiped", function()
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_truthy(tracking.current())
+
+    vim.api.nvim_buf_delete(buf, { force = true })
+
     assert.is_nil(tracking.current())
+    local listed = storage.sessions.list(db)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
+    assert.are.equal("lua", listed.rows[1].language)
+  end)
+
+  it("shouldFlush the open session when setup() is called again", function()
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_truthy(tracking.current())
+
+    tracker.setup {
+      database_path = path,
+      idle_threshold_ms = 50,
+      idle_check_interval_ms = 10,
+      busy_timeout_ms = 20,
+    }
+
+    assert.is_nil(tracking.current())
+    local listed = storage.sessions.list(db)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
   end)
 
   it("shouldExtend the session when insert-mode typing or scrolling fires", function()

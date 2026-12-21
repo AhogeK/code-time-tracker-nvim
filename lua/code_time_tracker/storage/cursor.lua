@@ -2,6 +2,7 @@
 local M = {}
 
 local connection = require "code_time_tracker.storage.connection"
+local clock = require "code_time_tracker.clock"
 
 local SET_PULL_CURSOR_SQL = [[
 INSERT INTO sync_cursor(user_id, device_id, last_pulled_change_id, updated_at)
@@ -21,7 +22,7 @@ ON CONFLICT(user_id, device_id) DO UPDATE SET
 
 ---@return string
 local function now_local()
-  return os.date "%Y-%m-%dT%H:%M:%S"
+  return clock.now_timestamp()
 end
 
 --- Read the pull cursor for a device.

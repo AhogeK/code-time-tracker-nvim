@@ -8,6 +8,7 @@
 --- status bars.
 local M = {}
 
+local clock = require "code_time_tracker.clock"
 local period = require "code_time_tracker.stats.period"
 local stats = require "code_time_tracker.stats"
 local storage = require "code_time_tracker.storage"
@@ -138,7 +139,7 @@ end
 --- The naive local-seconds axis value of the host clock now.
 ---@return integer seconds
 local function axis_now()
-  return period.parse(os.date "%Y-%m-%dT%H:%M:%S")
+  return period.parse(clock.now_timestamp())
 end
 
 --- The start of the configured scope's period window, or nil for `total`.
@@ -165,7 +166,17 @@ local function live_extra()
   if current == nil then
     return 0
   end
-  local elapsed = math.floor((vim.uv.now() - current.start_mono_ms) / 1000)
+  local now_ms = clock.now_ms()
+  -- Idle time beyond the threshold is not credited (the JetBrains widget stops
+  -- counting there): the open session has no activity after `last_activity_ms`,
+  -- so its contribution is capped at the last activity plus the threshold.
+  if type(current.last_activity_ms) == "number" then
+    local cap = current.last_activity_ms + config().idle_threshold_ms
+    if now_ms > cap then
+      now_ms = cap
+    end
+  end
+  local elapsed = math.floor((now_ms - current.start_mono_ms) / 1000)
   if elapsed <= 0 then
     return 0
   end
@@ -177,12 +188,18 @@ local function live_extra()
   if start_axis == nil then
     return 0
   end
-  local session_now = start_axis + elapsed
-  local within = session_now - period.start_of(session_now, kind)
-  if within <= 0 then
+  -- Intersect [session start, capped end] with the scope's window at the real
+  -- current time: when the capped end falls before the current window (an idle
+  -- session that ended yesterday still sits in memory), nothing is credited.
+  local end_axis = start_axis + elapsed
+  local scope_start = period.start_of(axis_now(), kind)
+  if end_axis <= scope_start then
     return 0
   end
-  return math.min(elapsed, within)
+  if start_axis >= scope_start then
+    return elapsed
+  end
+  return end_axis - scope_start
 end
 
 --- The statusline component.

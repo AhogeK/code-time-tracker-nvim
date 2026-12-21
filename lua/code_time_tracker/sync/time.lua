@@ -3,6 +3,8 @@
 --- The stored value is a local wall-clock time with no offset; the wire value
 --- is an Instant (UTC, `Z` suffix). Only the wire boundary converts — the
 --- statistics side keeps wall-clock semantics.
+local clock = require "code_time_tracker.clock"
+
 local M = {}
 
 --- Days since 1970-01-01 for a proleptic Gregorian date (Howard Hinnant).
@@ -176,7 +178,7 @@ function M.local_to_instant(value, offset_at)
     return nil
   end
   local zone_offset = offset_at or default_offset_at
-  local guess = local_as_utc - zone_offset(os.time())
+  local guess = local_as_utc - zone_offset(clock.now_epoch())
   local epoch = local_as_utc - zone_offset(guess)
   return os.date("!%Y-%m-%dT%H:%M:%SZ", epoch)
 end
@@ -189,7 +191,7 @@ function M.instant_to_local(value)
   if not epoch then
     return nil
   end
-  return os.date("%Y-%m-%dT%H:%M:%S", epoch)
+  return clock.format_timestamp(epoch)
 end
 
 --- Convert an Instant string to a UTC epoch (seconds), for comparison.
