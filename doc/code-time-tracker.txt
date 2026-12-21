@@ -58,10 +58,14 @@ start_tracking({opts})
     listen for editor activity. {opts} may carry a `buffer` number.
     Returns `{ ok = boolean, err = string? }`. Safe to call once.
 
-    Activity is any editor input: cursor movement (normal and insert mode),
-    typing in insert mode, text changes outside insert mode (substitute,
-    formatting, popup completion), leaving insert mode, saving, switching
-    buffers or windows, and scrolling (including the mouse wheel).
+    Activity is any editor input after startup finishes: cursor movement
+    (normal and insert mode), typing in insert mode, text changes outside
+    insert mode (substitute, formatting, popup completion), leaving insert
+    mode, saving, switching buffers or windows, and scrolling (including the
+    mouse wheel). Opening a file on the command line starts no session until
+    the first input, and only local, editable file buffers are tracked:
+    terminal, help, prompt, quickfix and nofile buffers and read-only
+    documents are ignored.
 
                                                    *code_time_tracker.stop_tracking()*
 stop_tracking()
