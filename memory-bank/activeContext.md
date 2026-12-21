@@ -6,11 +6,11 @@
 ## Current Status
 
 - **阶段**：M0–M9 全部完成并交付 master（存储 → 采集 → 统计 → 同步 → UI → UI 家族对齐与主题兼容 → 活动/实时时钟 → 时间与周期对齐 → 周期跟踪器与 #9 修复）。
-- **版本**：`develop` 为 `0.10.1`（`lua/code_time_tracker/version.lua`）；`master` `2a7712a`（PR #13，未发布，无 tag）；
+- **版本**：`develop` 为 `0.10.2`（`lua/code_time_tracker/version.lua`）；`master` `c0cb613`（PR #14，未发布，无 tag）；
   上一发布为 `v0.9.0`（annotated tag + GitHub 预发布，`master` `4fa74e6`）。
-- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#13 均为 rebase 合并）。
+- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#14 均为 rebase 合并）。
 - **验证**：`make gate` 通过（worktree guard、版本门、PCRE2 隐私扫描、`stylua --check`、`selene`、
-  headless 测试 260 项 / 28 spec 文件）。`make package` + `make verify-package` 通过（48 项，
+  headless 测试 269 项 / 28 spec 文件）。`make package` + `make verify-package` 通过（48 项，
   产物确定性：`gzip -n -9`）。隐私扫描必须带 `--pcre2` 且扫描器报错即失败；
   测试在沙箱 HOME 下运行（`scripts/gate.sh`），避免用户 IDE 并发写共享库造成的假阳性。
 - **产品代码现状**：
@@ -54,6 +54,15 @@
   `/api/v1/users/me`。
 
 ---
+
+## [2026-12-21] 0.10.2：跨客户端时间基线（PR #14）
+
+- **用户问题**：A/B 两个 IDE 同时开着，先在 B 操作再去 A，A 应识别 B 已入库的时间并从正确时间点继续（JetBrains 有对应行为）。
+- **JetBrains 口径（回源 `../code-time-tracker`）**：`CodeTimeTrackerWidget.getTimeForPeriod` = 库中并集（`calculateMergedDuration`，重叠不重复计）+ 本进程 `uiDisplayTime` 实时累计；widget 在活动停止（`onActivityStopped`）、周期重置、安装时重读库，**会话进行中不重读**（`onActivityStarted` 只启动 1 s ticker）。
+- **缺陷**：状态栏 30 s 轮询无条件重读库，会话进行中再叠加实时秒数 → 别的客户端刚持久化（空闲尾段与本会话重叠）的行被重复计数；`SessionWritten` 回调与 sync 命令同样无条件 `refresh()`。
+- **修复**：`statusline.poll()` 仅在无会话时重读；新增 `User CodeTimeTrackerSessionStarted`（`tracking/init.lua` 在 `handle_activity` 开新会话时发布），状态栏收到后重读一次基线（保证 A 认得 B 在本会话开始前已入库的时间，落库行结束时刻 ≤ 写入时刻，不会与本会话重叠）；会话进行中基线固定，仅加实时增量；`SessionWritten` 与 sync 命令改走 `poll()`；失败读取用 `baseline_read_ms` 仅在 30 s 轮询节奏重试（不再每秒打开库，也不会整会话卡在 unavailable）。帮助文档化 `CodeTimeTrackerSessionStarted` 事件。
+- **评审**：两位独立 reviewer（逻辑 + 规范）两轮 CHANGES REQUESTED → 全部修复（README 刷新节奏、测试毫秒抖动 `vim.uv.now()` 固化、unavailable 1 Hz 重试、定时器回调接线单测、事件文档、CHANGELOG 措辞、PR 正文）→ 最终 `e649e8a` 双 APPROVE（逻辑 P3 记录：失败重试路径恢复瞬间可能与实时秒重叠，边界已知不阻塞）；PR #14 rebase 合并 master `c0cb613`，269 项测试全过。
+- **遗留**：0.10.x 均未打 tag/Release（等用户决定发布窗口）；公开分发渠道仍未决。
 
 ## [2026-12-21] 0.10.1：启动不误计时 + 只读/特殊 buffer 守卫（PR #13）
 
