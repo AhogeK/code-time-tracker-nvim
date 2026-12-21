@@ -366,6 +366,7 @@ describe("code_time_tracker.ui.statusline", function()
         total = current_today,
       }
     end
+    require("code_time_tracker.time.period_tracker").reset()
     tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
     summary_calls = 0
     statusline.refresh()
@@ -377,6 +378,15 @@ describe("code_time_tracker.ui.statusline", function()
 
     now_text = "2026-12-22T00:00:01"
     current_today = 0
+    local events = {}
+    local group = vim.api.nvim_create_augroup("CttSpecPeriodReset", { clear = true })
+    vim.api.nvim_create_autocmd("User", {
+      group = group,
+      pattern = require("code_time_tracker.time.period_tracker").PERIOD_RESET_EVENT,
+      callback = function(args)
+        events[#events + 1] = args.data and args.data.period or "?"
+      end,
+    })
     local original_cmd = vim.cmd
     local redraws = 0
     vim.cmd = function(arg, ...)
@@ -391,8 +401,97 @@ describe("code_time_tracker.ui.statusline", function()
       assert.are.equal(2, summary_calls)
       assert.are.equal(1, redraws)
       assert.are.equal("Today: 00:00:00", statusline.component())
+      assert.are.same({ "today" }, events)
     end)
     vim.cmd = original_cmd
+    pcall(vim.api.nvim_del_augroup_by_id, group)
+    os.date = original_date
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
+  it("shouldFire the rollover event when a refresh ran after midnight", function()
+    local original_date = os.date
+    local now_text = "2026-12-21T23:59:50"
+    os.date = function(fmt, time)
+      if fmt == "%Y-%m-%dT%H:%M:%S" and time == nil then
+        return now_text
+      end
+      return original_date(fmt, time)
+    end
+    require("code_time_tracker.time.period_tracker").reset()
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    statusline.refresh()
+    assert.is_false(statusline.tick())
+
+    now_text = "2026-12-22T00:00:01"
+    statusline.refresh()
+    local events = {}
+    local group = vim.api.nvim_create_augroup("CttSpecPeriodResetAfterRefresh", { clear = true })
+    vim.api.nvim_create_autocmd("User", {
+      group = group,
+      pattern = require("code_time_tracker.time.period_tracker").PERIOD_RESET_EVENT,
+      callback = function(args)
+        events[#events + 1] = args.data and args.data.period or "?"
+      end,
+    })
+    local original_cmd = vim.cmd
+    vim.cmd = function(arg, ...)
+      if arg == "redrawstatus" then
+        return
+      end
+      return original_cmd(arg, ...)
+    end
+    local ok, err = pcall(function()
+      assert.is_true(statusline.tick())
+      assert.are.same({ "today" }, events)
+    end)
+    vim.cmd = original_cmd
+    pcall(vim.api.nvim_del_augroup_by_id, group)
+    os.date = original_date
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
+  it("shouldFire a reset for every rolled-over period when the year changes", function()
+    local original_date = os.date
+    local now_text = "2026-12-31T23:59:50"
+    os.date = function(fmt, time)
+      if fmt == "%Y-%m-%dT%H:%M:%S" and time == nil then
+        return now_text
+      end
+      return original_date(fmt, time)
+    end
+    require("code_time_tracker.time.period_tracker").reset()
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    statusline.refresh()
+    assert.is_false(statusline.tick())
+
+    now_text = "2027-01-01T00:00:01"
+    local events = {}
+    local group = vim.api.nvim_create_augroup("CttSpecMultiPeriodReset", { clear = true })
+    vim.api.nvim_create_autocmd("User", {
+      group = group,
+      pattern = require("code_time_tracker.time.period_tracker").PERIOD_RESET_EVENT,
+      callback = function(args)
+        events[#events + 1] = args.data and args.data.period or "?"
+      end,
+    })
+    local original_cmd = vim.cmd
+    vim.cmd = function(arg, ...)
+      if arg == "redrawstatus" then
+        return
+      end
+      return original_cmd(arg, ...)
+    end
+    local ok, err = pcall(function()
+      assert.is_true(statusline.tick())
+      assert.are.same({ "today", "month", "year" }, events)
+    end)
+    vim.cmd = original_cmd
+    pcall(vim.api.nvim_del_augroup_by_id, group)
     os.date = original_date
     if not ok then
       error(err, 0)
@@ -423,6 +522,7 @@ describe("code_time_tracker.ui.statusline", function()
   end)
 
   it("shouldRequestARedraw when a session is open", function()
+    require("code_time_tracker.time.period_tracker").reset()
     local tracking = require "code_time_tracker.tracking"
     local original_current = tracking.current
     local original_cmd = vim.cmd

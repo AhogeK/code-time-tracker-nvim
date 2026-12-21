@@ -174,6 +174,20 @@ bars. When the period window rolls over (midnight, ISO week start, month or
 year start) the cache reloads within one second, so `Today` resets to the new
 day without restarting Neovim.
 
+A rollover also fires the `User` event `CodeTimeTrackerPeriodReset` once per
+changed period, with `data.period` set to "today", "week", "month" or "year"
+(an ISO week start also changes "today"; a new year changes "today", "month"
+and "year"). Subscribe like any other User event:
+
+>vim
+    vim.api.nvim_create_autocmd("User", {
+      pattern = "CodeTimeTrackerPeriodReset",
+      callback = function(args)
+        local period = args.data and args.data.period
+      end,
+    })
+<
+
 The component shows the tracked time for `statusline.scope` ("total",
 "today", "week", "month" or "year") in the family text format
 `<label>: HH:mm:ss`, using the labels `Total`, `Today`, `This Week`,
