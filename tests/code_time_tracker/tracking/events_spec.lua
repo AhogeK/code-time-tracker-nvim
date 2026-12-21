@@ -20,9 +20,15 @@ end
 
 local activity_cases = {
   { event = "CursorMoved", kind = "cursor" },
+  { event = "CursorMovedI", kind = "cursor" },
   { event = "TextChanged", kind = "text" },
+  { event = "TextChangedI", kind = "text" },
+  { event = "TextChangedP", kind = "text" },
   { event = "InsertLeave", kind = "insert_leave" },
   { event = "BufEnter", kind = "buf_enter" },
+  { event = "WinEnter", kind = "win_enter" },
+  { event = "WinScrolled", kind = "scroll" },
+  { event = "BufWritePost", kind = "save" },
 }
 
 describe("code_time_tracker.tracking.events", function()

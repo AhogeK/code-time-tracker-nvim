@@ -94,6 +94,25 @@ describe("code_time_tracker.tracking", function()
     assert.is_nil(tracking.current())
   end)
 
+  it("shouldExtend the session when insert-mode typing or scrolling fires", function()
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+
+    vim.api.nvim_exec_autocmds("TextChangedI", { pattern = "*" })
+    local first = tracking.current()
+    assert.is_truthy(first)
+    local first_at = first.last_activity_ms
+
+    vim.wait(20, function()
+      return false
+    end, 5)
+    vim.api.nvim_exec_autocmds("WinScrolled", { pattern = "*" })
+    local second = tracking.current()
+    assert.is_truthy(second)
+    assert.is_true(second.last_activity_ms > first_at)
+  end)
+
   it("shouldRecord the Neovim ide name and version when a session is written", function()
     local buf = make_buffer(project_dir .. "/main.lua", "lua")
     vim.api.nvim_set_current_buf(buf)
