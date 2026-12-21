@@ -7,6 +7,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.0] - Unreleased
+
+Period boundary tracker and a tracking-disable fix.
+
+### Added
+
+- **Period boundary tracker** (`time/period_tracker.lua`), the JetBrains `PeriodManager`
+  equivalent: it snapshots the day, ISO week, month and year window starts and the statusline
+  checks it once per second; a rollover fires the `User` `CodeTimeTrackerPeriodReset` event
+  (`data.period`) before refreshing the cache.
+
+### Fixed
+
+- Re-running `setup()` with `tracking.enabled = false` now stops the tracking loop (activity
+  listeners, idle timer and the open session are torn down) instead of only flushing the open
+  session and letting the next activity open a new one.
+
 ## [0.9.0] - 2026-12-21
 
 First public pre-release: macOS arm64 is verified on Neovim 0.12.6 and 0.13.0; Windows and Linux
