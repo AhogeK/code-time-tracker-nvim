@@ -85,6 +85,23 @@
 | 导入校验 | `exportVersion != "1.0"` 拒绝；按 `sessionUuid` 去重；`INSERT OR IGNORE` | 同上 `:130-140`、`database/SessionRepository.kt:99-133` |
 | 上限 | 插件端无条数/体积上限（VS Code 端另设 20 MiB / 50,000 条） | JetBrains 端全仓 grep 无上限常量 |
 
+## 时间、显示与落盘（JetBrains 端为基准）
+
+| 项 | 值 | 来源 |
+| --- | --- | --- |
+| 周期跟踪器 | 四个周期各存「起点快照」；`isPeriodChanged` 重算起点并比较，`resetPeriod` 写回；起点 = today 00:00 / week ISO 周一 00:00 / month 1 日 / year 1 月 1 日 | JetBrains `service/PeriodManager.kt:37-91` |
+| 跨天检测 | 不监听任何事件（`TimeListener`/`dayChanged` 全仓 0 命中）；1s ticker + 每分钟门控 → 延迟 ≤ 约 61 秒 | `service/TimeTrackerService.kt:70-77,248-265` |
+| 跨天动作 | 该周期内存累计清零 + 广播 `PERIOD_RESET_TOPIC`，状态栏收到后重查库 | `service/TimeTrackerService.kt:250-262`、`widget/CodeTimeTrackerWidget.kt:155-162` |
+| 显示值 | 数据库值 + 该周期内存累计 `getUIDisplayTime(period)`；只有 Total 有持久化缓存 | `widget/CodeTimeTrackerWidget.kt:44,309-321` |
+| 实时累加条件 | 只在未空闲时按秒加（`idleSeconds <= 60s`） | `widget/CodeTimeTrackerWidget.kt:236-244` |
+| 切分粒度 | 一行 = 一个（项目, 语言）组合；语言切换与项目关闭即落盘 | `service/TimeTrackerService.kt:121`、`listeners/ProjectCloseTrackingListener.kt:19` |
+| 落盘时机 | 五处：语言切换 / 空闲超时 / 手动或设置变更 / 项目关闭 / 进程退出 | `service/TimeTrackerService.kt:121,175,204,304,328` |
+| 会话结束时间 | `lastActivity + 60s`；落盘不按天切分，切分只在查询层 | `service/TimeTrackerService.kt:166`、`database/StatsRepository.kt:160-177` |
+| 统计缓存 | 无按天/周/月缓存，热力图与连续天数每次现算；进行中的会话不参与统计 | `database/StatsRepository.kt:123-208` |
+| 同步调度 | 固定延迟（默认 5 分钟），与日期边界无关 | `service/sync/SyncScheduler.kt:72-79`、`service/sync/SyncSettingsState.kt:70` |
+| 退出释放 | 退出时 `scheduler.shutdown()` + widget `dispose()` | `service/TimeTrackerService.kt:326`、`widget/CodeTimeTrackerWidget.kt:352` |
+| JetBrains 端测试缺口 | `TimeTrackerService` / `PeriodManager` / `CodeTimeTrackerWidget` 整类零测试 | `src/test/kotlin` 实测 |
+
 ## 尚未用解析器复核的项（待确认）
 
 - 服务端 69 个端点的总数来自逐文件 grep 映射注解，未与运行时 OpenAPI 交叉核对。

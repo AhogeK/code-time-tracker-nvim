@@ -93,3 +93,33 @@ VS Code 写 `markdown`）。统一发生在**读取时**：服务端词表（842
 （当前 3 条），缺口登记在各自的 `.omp/requirements/` 里。
 （依据：`ctt-server/.../language/LanguageVocabulary.java:139-154`；
 JetBrains `util/LanguageVocabulary.kt:25-26`；VS Code `src/stats/vscode-language-display.ts`）
+
+## 14. 显示值按周期分账，不是「整段会话时长」
+
+家族的状态栏显示 = **数据库值 + 该周期内的实时累计**，而不是「会话开了多久」。
+四个周期（today / this week / this month / this year）各自维护「起点快照」与「累计值」；
+跨过边界时该周期的累计清零并刷新显示。实时累计只包含**落在当前周期窗口内**的那部分：
+会话跨过午夜时，today 只算午夜之后；会话起点早于周期起点时，week/month/year 也不能把整段算进去。
+空闲超过阈值后**停止累加**（会话还开着，但用户不在写代码）。
+（依据：JetBrains `service/PeriodManager.kt:37-91`、`service/TimeTrackerService.kt:250-262`、
+`widget/CodeTimeTrackerWidget.kt:236-244,309-321`）
+
+## 15. 一行 = 一个（项目, 语言）组合
+
+会话在**语言变化**或**项目变化**时必须结束并另开一行；行的 `language` / `project_name`
+是该行真正对应的语言与项目，不是会话开始时的值。
+（依据：JetBrains `service/TimeTrackerService.kt:121`（语言切换落盘）、
+`listeners/ProjectCloseTrackingListener.kt:19`（项目关闭落盘））
+
+## 16. 落盘时机是五处，不是两处
+
+语言/文件切换、空闲超时、手动或设置变更、项目/缓冲区关闭、**进程退出**——五处都要把当前会话写库。
+退出那一处最容易被漏：进程退出前必须把未落盘的会话写掉。
+（依据：JetBrains `service/TimeTrackerService.kt:121,175,204,304,328`）
+
+## 17. 退出必须释放定时器与自动命令
+
+每个 uv 定时器、autocmd augroup 都要有停止路径，并接到 `VimLeavePre` 或等价的退出钩子上；
+否则热重载（`:luafile`）或重复 `setup()` 会留下仍在跑的旧定时器。
+（依据：JetBrains `service/TimeTrackerService.kt:326`、`widget/CodeTimeTrackerWidget.kt:352`；
+本仓库 `AGENTS.md` §4 硬约束）
