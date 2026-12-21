@@ -596,4 +596,30 @@ describe("code_time_tracker.tracking", function()
 
     assert.is_nil(tracking.current())
   end)
+
+  it("shouldPublishTheSessionStartedEvent when a session opens", function()
+    local started = 0
+    local group = vim.api.nvim_create_augroup("CttSpecSessionStarted", { clear = true })
+    vim.api.nvim_create_autocmd("User", {
+      group = group,
+      pattern = "CodeTimeTrackerSessionStarted",
+      callback = function()
+        started = started + 1
+      end,
+    })
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+
+    local ok, err = pcall(function()
+      vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+      assert.are.equal(1, started)
+      vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+      assert.are.equal(1, started)
+    end)
+    pcall(vim.api.nvim_del_augroup_by_id, group)
+    if not ok then
+      error(err, 0)
+    end
+  end)
 end)
