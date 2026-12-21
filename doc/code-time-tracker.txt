@@ -169,12 +169,14 @@ long file name overflows a 60-column statusline and Neovim truncates the clock t
 The component is plain text without escape sequences, so it composes with
 any statusline expression and any statusline plugin. It is evaluated on
 every redraw and never touches the database: a cached value is refreshed on
-a 30-second timer while no session is open, at the start of a session (rows
-another client persisted before it opened are folded in) and whenever a
-session is written. While a session is open no other poll runs, so rows
-another client (for example a JetBrains IDE) persists meanwhile are folded in
-only when the session ends — the same fixed baseline plus live ticker rule as
-the JetBrains widget — instead of counting an overlapping window twice. The live seconds of the
+a 30-second poll while no session is open, when a session starts (the `User`
+event `CodeTimeTrackerSessionStarted`, so rows another client persisted
+before it opened are folded in) and when a session row is written. While a
+session is open the database baseline stays fixed and only the live seconds
+are added, so rows another client (for example a JetBrains IDE) persists
+meanwhile are folded in when the session ends — the fixed baseline plus live
+ticker rule of the JetBrains widget — instead of counting an overlapping
+window twice. A failed database read is not retried on every one-second tick. The live seconds of the
 open session are added on top, clipped to the configured scope's period
 window (day, ISO week, month or year) so the displayed figure matches what
 the database will count; the statusline is redrawn every second while a

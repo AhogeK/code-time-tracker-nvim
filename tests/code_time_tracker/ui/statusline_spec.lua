@@ -668,8 +668,9 @@ describe("code_time_tracker.ui.statusline", function()
       -- Another client persisted its session just before this one opened; the
       -- first tick of the new session folds it into the baseline.
       current_today = 3660
+      local session_mono = vim.uv.now()
       tracking.current = function()
-        return { start_mono_ms = vim.uv.now(), start_time = "2026-12-21T12:00:00" }
+        return { start_mono_ms = session_mono, start_time = "2026-12-21T12:00:00" }
       end
       local calls_before = calls
       assert.is_true(statusline.tick())
@@ -685,6 +686,182 @@ describe("code_time_tracker.ui.statusline", function()
     tracking.current = original_current
     vim.cmd = original_cmd
     os.date = original_date
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
+  it("shouldRefreshTheBaseline when a session starts", function()
+    local calls = 0
+    local current_today = 3600
+    stats.summary = function()
+      calls = calls + 1
+      return {
+        today = current_today,
+        week = current_today,
+        month = current_today,
+        year = current_today,
+        total = current_today,
+      }
+    end
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    local calls_before = calls
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    local session_mono = vim.uv.now()
+    tracking.current = function()
+      return { start_mono_ms = session_mono, start_time = "2026-12-21T12:00:00" }
+    end
+    local ok, err = pcall(function()
+      current_today = 3660
+      vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionStarted" })
+      assert.are.equal(calls_before + 1, calls)
+      assert.are.equal("Today: 01:01:00", statusline.component())
+    end)
+    tracking.current = original_current
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
+  it("shouldSkipTheRefresh when a session is written while a session is open", function()
+    local calls = 0
+    local current_today = 3600
+    stats.summary = function()
+      calls = calls + 1
+      return {
+        today = current_today,
+        week = current_today,
+        month = current_today,
+        year = current_today,
+        total = current_today,
+      }
+    end
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    local calls_before = calls
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    tracking.current = function()
+      return { start_mono_ms = 1234, start_time = "2026-12-21T12:00:00" }
+    end
+    local ok, err = pcall(function()
+      current_today = 4260
+      vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionWritten" })
+      assert.are.equal(calls_before, calls)
+
+      tracking.current = function()
+        return nil
+      end
+      vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionWritten" })
+      assert.are.equal(calls_before + 1, calls)
+    end)
+    tracking.current = original_current
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
+  it("shouldPollFromTheRefreshTimer while a session is open", function()
+    statusline.stop()
+    local uv = vim.uv or vim.loop
+    local original_new_timer = uv.new_timer
+    local refresh_callback = nil
+    uv.new_timer = function()
+      local fake = {}
+      function fake:start(timeout, _repeat_ms, callback)
+        if timeout == 30 * 1000 then
+          refresh_callback = callback
+        end
+      end
+      function fake:stop() end
+      function fake:close() end
+      function fake:is_closing()
+        return false
+      end
+      return fake
+    end
+    local calls = 0
+    stats.summary = function()
+      calls = calls + 1
+      return { today = 7200, week = 7200, month = 7200, year = 7200, total = 7200 }
+    end
+    local setup_ok, setup_err = pcall(function()
+      tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    end)
+    uv.new_timer = original_new_timer
+    if not setup_ok then
+      error(setup_err, 0)
+    end
+    assert.is_function(refresh_callback)
+
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    tracking.current = function()
+      return { start_mono_ms = 9876, start_time = "2026-12-21T12:00:00" }
+    end
+    local calls_before = calls
+    local ok, err = pcall(function()
+      refresh_callback()
+      vim.wait(100, function()
+        return false
+      end, 10)
+      assert.are.equal(calls_before, calls)
+
+      tracking.current = function()
+        return nil
+      end
+      refresh_callback()
+      vim.wait(500, function()
+        return calls > calls_before
+      end, 10)
+      assert.are.equal(calls_before + 1, calls)
+    end)
+    tracking.current = original_current
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
+  it("shouldNotRetryTheBaselineReadEveryTick when the database is unavailable", function()
+    local original_open = storage.open
+    local original_date = os.date
+    local opens = 0
+    storage.open = function()
+      opens = opens + 1
+      return { ok = false, err = "unavailable" }
+    end
+    os.date = function(fmt, time)
+      if fmt == "%Y-%m-%dT%H:%M:%S" and time == nil then
+        return "2026-12-21T12:00:00"
+      end
+      return original_date(fmt, time)
+    end
+    require("code_time_tracker.time.period_tracker").reset()
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    local session_mono = vim.uv.now()
+    tracking.current = function()
+      return { start_mono_ms = session_mono, start_time = "2026-12-21T12:00:00" }
+    end
+    local original_cmd = vim.cmd
+    vim.cmd = function(arg, ...)
+      if arg == "redrawstatus" then
+        return
+      end
+      return original_cmd(arg, ...)
+    end
+    local opens_before = opens
+    local ok, err = pcall(function()
+      for _ = 1, 3 do
+        assert.is_true(statusline.tick())
+      end
+      assert.are.equal(opens_before + 1, opens)
+    end)
+    tracking.current = original_current
+    vim.cmd = original_cmd
+    os.date = original_date
+    storage.open = original_open
     if not ok then
       error(err, 0)
     end

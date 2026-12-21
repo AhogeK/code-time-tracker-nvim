@@ -91,6 +91,12 @@ local function notify_session_written()
   vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionWritten" })
 end
 
+--- Notify the UI layer that a new session opened (the first activity after an
+--- idle gap, a scope switch or a fresh start).
+local function notify_session_started()
+  vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionStarted" })
+end
+
 --- Write every pending row.
 ---
 --- Retryable (busy) rows stay pending for the next timer tick; a non-retryable
@@ -196,6 +202,7 @@ local function handle_activity(activity)
   end
   if state.session == nil then
     open_session(now_ms)
+    notify_session_started()
   end
   state.session = session.on_activity(state.session, now_ms)
   state.session.bufnr = bufnr

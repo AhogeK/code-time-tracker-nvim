@@ -85,9 +85,11 @@ a long file name overflows a 60-column statusline and Neovim truncates the clock
 The component shows the tracked time for `statusline.scope` (`total`, `today`, `week`, `month` or
 `year`) in the family text format `<label>: HH:mm:ss`, where the label is `Total`, `Today`,
 `This Week`, `This Month` or `This Year` — for example `Today: 01:30:00`. It is plain text with no
-icon or escape sequences, evaluated on every redraw from a cached value refreshed every 30 seconds
-and whenever a session is written; the live seconds of the open session are added on top, clipped
-to the configured scope's period window (day, ISO week, month or year), and the statusline is
+icon or escape sequences, evaluated on every redraw from a cached value refreshed on a 30-second
+poll while no session is open, when a session opens and when a session row is written; the live
+seconds of the open session are added on top (the database baseline stays fixed while a session is
+open, so rows another client persists meanwhile are folded in when it ends), clipped to the
+configured scope's period window (day, ISO week, month or year), and the statusline is
 redrawn every second while a session is open, so the clock advances while you work. When the period
 window rolls over the cache reloads within one second, so `Today` resets without restarting Neovim.
 The component never touches the database; when the shared database is unavailable it shows

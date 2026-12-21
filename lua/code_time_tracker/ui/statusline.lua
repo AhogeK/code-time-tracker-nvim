@@ -2,10 +2,11 @@
 ---
 --- The statusline is evaluated on every redraw, so `component()` returns a
 --- cached, plain-text string plus the live seconds of the open session;
---- `refresh()` updates the database-backed cache on a 30-second timer and never
---- runs inside the redraw path. A one-second tick asks Neovim to redraw the
---- statusline while a session is open so the clock advances like the family
---- status bars.
+--- `refresh()` updates the database-backed cache and never runs inside the
+--- redraw path. The cache is refreshed by `poll()` on a 30-second timer while no
+--- session is open, when a session starts and when a session row is written. A
+--- one-second tick asks Neovim to redraw the statusline while a session is open
+--- so the clock advances like the family status bars.
 local M = {}
 
 local clock = require "code_time_tracker.clock"
@@ -25,6 +26,7 @@ local REFRESH_INTERVAL_MS = 30 * 1000
 local TICK_INTERVAL_MS = 1000
 local UNAVAILABLE_TEXT = "Code Time Tracker: unavailable"
 local SESSION_WRITTEN_EVENT = "CodeTimeTrackerSessionWritten"
+local SESSION_STARTED_EVENT = "CodeTimeTrackerSessionStarted"
 local WATCH_AUGROUP = "CodeTimeTrackerStatusline"
 
 M.PERIOD_LABELS = {
@@ -39,6 +41,10 @@ local timer = nil
 local tick_timer = nil
 local cache = nil
 local watch_group_id = nil
+-- `start_mono_ms` of the session the cached database baseline was read for, or
+-- nil when the last read happened with no session open. Tracked separately from
+-- `cache` so a failed read is not retried on every one-second tick.
+local baseline_session_mono = nil
 
 --- The effective configuration after `setup()` ran.
 ---@return CodeTimeTrackerConfig
@@ -219,10 +225,13 @@ end
 ---@return { ok: boolean, text: string, err?: string }
 function M.refresh()
   if not statusline_enabled() then
+    baseline_session_mono = nil
     cache = { ok = true, label = "", seconds = 0 }
     return { ok = true, text = "" }
   end
 
+  local current = require("code_time_tracker.tracking").current()
+  baseline_session_mono = current ~= nil and current.start_mono_ms or nil
   local cfg = config()
   local opened = storage.open {
     path = cfg.database_path,
@@ -241,12 +250,10 @@ function M.refresh()
   local summary = stats.summary { db = opened.db }
   storage.close(opened.db)
   local scope = M.PERIOD_LABELS[cfg.statusline.scope] and cfg.statusline.scope or "today"
-  local current = require("code_time_tracker.tracking").current()
   cache = {
     ok = true,
     label = M.PERIOD_LABELS[scope],
     seconds = scope_seconds(summary, scope),
-    session_mono = current ~= nil and current.start_mono_ms or nil,
   }
   return { ok = true, text = M.component() }
 end
@@ -290,8 +297,7 @@ function M.tick()
     end
   end
   local current = require("code_time_tracker.tracking").current()
-  local baseline_stale = current ~= nil
-    and (cache == nil or not cache.ok or cache.session_mono ~= current.start_mono_ms)
+  local baseline_stale = current ~= nil and baseline_session_mono ~= current.start_mono_ms
   if scope_rolled_over or baseline_stale then
     M.refresh()
   end
@@ -340,6 +346,13 @@ local function ensure_watch()
   vim.api.nvim_create_autocmd("User", {
     group = group_id,
     pattern = SESSION_WRITTEN_EVENT,
+    callback = function()
+      M.poll()
+    end,
+  })
+  vim.api.nvim_create_autocmd("User", {
+    group = group_id,
+    pattern = SESSION_STARTED_EVENT,
     callback = function()
       M.refresh()
     end,
