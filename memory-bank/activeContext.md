@@ -6,11 +6,11 @@
 ## Current Status
 
 - **阶段**：M0–M9 全部完成并交付 master（存储 → 采集 → 统计 → 同步 → UI → UI 家族对齐与主题兼容 → 活动/实时时钟 → 时间与周期对齐 → 周期跟踪器与 #9 修复）。
-- **版本**：`develop` 为 `0.10.0`（`lua/code_time_tracker/version.lua`），已在 `master` `227aa3d`（PR #12，未发布，无 tag）；
+- **版本**：`develop` 为 `0.10.1`（`lua/code_time_tracker/version.lua`）；`master` `2a7712a`（PR #13，未发布，无 tag）；
   上一发布为 `v0.9.0`（annotated tag + GitHub 预发布，`master` `4fa74e6`）。
-- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#12 均为 rebase 合并）。
+- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#13 均为 rebase 合并）。
 - **验证**：`make gate` 通过（worktree guard、版本门、PCRE2 隐私扫描、`stylua --check`、`selene`、
-  headless 测试 256 项 / 28 spec 文件）。`make package` + `make verify-package` 通过（48 项，
+  headless 测试 260 项 / 28 spec 文件）。`make package` + `make verify-package` 通过（48 项，
   产物确定性：`gzip -n -9`）。隐私扫描必须带 `--pcre2` 且扫描器报错即失败；
   测试在沙箱 HOME 下运行（`scripts/gate.sh`），避免用户 IDE 并发写共享库造成的假阳性。
 - **产品代码现状**：
@@ -54,6 +54,28 @@
   `/api/v1/users/me`。
 
 ---
+
+## [2026-12-21] 0.10.1：启动不误计时 + 只读/特殊 buffer 守卫（PR #13）
+
+- **用户反馈**：只 `nvim 某文件` 没按键计时器就开跑；要求评估是否合理。
+- **评估（证据）**：`../code-time-tracker` 的 `GlobalActionListener.beforeActionPerformed` /
+  `MyTypedActionHandler` / `GlobalEventMonitorService`（mouse press/wheel）只在真实交互上报活动，
+  打开项目本身不开会话（无 project-open hook）；VS Code 端 `controller.start()` 激活时不读已打开的编辑器
+  （仅旁证；核心语义仍只以 JetBrains 端为准）。我们此前把启动时的 `BufEnter`/`WinEnter` 当活动 →
+  `nvim file` 无输入即开 60 s 会话。
+- **修复**：`tracking/events.lua` 在 `VimEnter` 前忽略所有活动事件（`CodeTimeTrackerStartup` 一次性
+  augroup，触发后自删）；`tracking/init.lua` 的 `trackable_buffer` 只接受本地可编辑文件（名字非空、
+  `buftype == ""`、`modifiable` 且非 `readonly`，对标 JetBrains `isInLocalFileSystem && isWritable`）。
+- **测试**：spec 在 `-c` 中运行（`v:vim_did_enter == 0`），`before_each` 模拟 `VimEnter`；新增启动门、
+  nofile、readonly、unmodifiable 用例（修前 1+2 红，修后绿）；260 项全过。
+- **评审**：两位独立 reviewer（逻辑 + 规范）第一轮 CHANGES REQUESTED → 修复（补 `readonly` 守卫与
+  独立测试；按 §2/§6 追加 `chore(release): bump version to 0.10.1` 使版本提交晚于代码，CHANGELOG 条目
+  移入 `## [0.10.1] - Unreleased`）→ 复审双 APPROVE；PR #13 rebase 合并 master `2a7712a`
+  （5649ae5 → fa90b49 → c7a51e7，无 AI 文件）。
+- **真机**：tmux 真实终端 + 临时 fixture 库，`idle_threshold_ms=2000`：打开文件 5 s 不按键 0 行；
+  按 `j` 后 2 s 空闲写 1 行 `proj|lua|12:45:00|12:45:02`。
+- **用户本机**：`~/.config/nvim/init.lua` 第 4 段仍指向仓库 `develop`（现 990a3da），重启 nvim 生效。
+- **遗留**：0.10.0 / 0.10.1 未打 tag/Release，等用户宣布发布窗口。
 
 ## [2026-12-21] 0.10.0：周期跟踪器（阶段 6.1）+ issue #9
 
