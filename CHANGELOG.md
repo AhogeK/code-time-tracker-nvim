@@ -7,6 +7,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.0] - Unreleased
+
+Period boundary tracker and a tracking-disable fix.
+
+### Added
+
+- **Period boundary tracker** (`time/period_tracker.lua`), the JetBrains `PeriodManager`
+  equivalent: it snapshots the day, ISO week, month and year window starts and the statusline
+  checks it once per second; a rollover fires the `User` `CodeTimeTrackerPeriodReset` event
+  (`data.period`) before refreshing the cache.
+
+### Fixed
+
+- Re-running `setup()` with `tracking.enabled = false` now stops the tracking loop (activity
+  listeners, idle timer and the open session are torn down) instead of only flushing the open
+  session and letting the next activity open a new one.
+
 ## [0.9.0] - Unreleased
 
 Session splits, the five persist points, idle-capped statusline time, an injectable clock and
@@ -30,16 +47,6 @@ periodic sync.
   test hook (`clock.set`) and a test that fails if any other module reads the host clock directly.
 - The statusline stops crediting time once the open session has been idle longer than
   `idle_threshold_ms` (the JetBrains widget stops counting there too).
-- **Period boundary tracker** (`time/period_tracker.lua`), the JetBrains `PeriodManager`
-  equivalent: it snapshots the day, ISO week, month and year window starts and the statusline
-  checks it once per second; a rollover fires the `User` `CodeTimeTrackerPeriodReset` event
-  (`data.period`) before refreshing the cache.
-
-### Fixed
-
-- Re-running `setup()` with `tracking.enabled = false` now stops the tracking loop (activity
-  listeners, idle timer and the open session are torn down) instead of only flushing the open
-  session and letting the next activity open a new one.
 
 ## [0.8.0] - Unreleased
 
