@@ -1,14 +1,18 @@
 --- The statusline component.
 ---
---- The statusline is evaluated on every redraw, so `component()` only returns a
---- cached, plain-text string; `refresh()` updates the cache on a 30-second
---- timer and never runs inside the redraw path.
+--- The statusline is evaluated on every redraw, so `component()` returns a
+--- cached, plain-text string plus the live seconds of the open session;
+--- `refresh()` updates the database-backed cache on a 30-second timer and never
+--- runs inside the redraw path. A one-second tick asks Neovim to redraw the
+--- statusline while a session is open so the clock advances like the family
+--- status bars.
 local M = {}
 
 local stats = require "code_time_tracker.stats"
 local storage = require "code_time_tracker.storage"
 
 local REFRESH_INTERVAL_MS = 30 * 1000
+local TICK_INTERVAL_MS = 1000
 local UNAVAILABLE_TEXT = "Code Time Tracker: unavailable"
 local SESSION_WRITTEN_EVENT = "CodeTimeTrackerSessionWritten"
 local WATCH_AUGROUP = "CodeTimeTrackerStatusline"
@@ -22,6 +26,7 @@ M.PERIOD_LABELS = {
 }
 
 local timer = nil
+local tick_timer = nil
 local cache = nil
 local watch_group_id = nil
 
@@ -122,6 +127,28 @@ local function scope_seconds(summary, scope)
   return value
 end
 
+--- Seconds the open session has accumulated so far.
+---
+--- The open session lives only in memory until the idle timer flushes it, so
+--- the database figure alone stays flat while the user works. Adding the live
+--- elapsed time makes the clock advance like the family status bars.
+---@return integer seconds
+local function live_extra()
+  local current = require("code_time_tracker.tracking").current()
+  if current == nil then
+    return 0
+  end
+  local elapsed = math.floor((vim.uv.now() - current.start_mono_ms) / 1000)
+  if elapsed <= 0 then
+    return 0
+  end
+  local scope = config().statusline.scope
+  if scope == "today" and string.sub(current.start_time, 1, 10) ~= os.date "%Y-%m-%d" then
+    return 0
+  end
+  return elapsed
+end
+
 --- The statusline component.
 ---
 --- Returns a plain-text string without escape sequences. Returns `""` when the
@@ -132,10 +159,10 @@ function M.component()
   if not statusline_enabled() then
     return ""
   end
-  if cache == nil then
+  if cache == nil or not cache.ok then
     return UNAVAILABLE_TEXT
   end
-  return cache.text or UNAVAILABLE_TEXT
+  return cache.label .. ": " .. M.format_clock((cache.seconds or 0) + live_extra())
 end
 
 ---@param err? string
@@ -149,7 +176,7 @@ end
 ---@return { ok: boolean, text: string, err?: string }
 function M.refresh()
   if not statusline_enabled() then
-    cache = { ok = true, text = "" }
+    cache = { ok = true, label = "", seconds = 0 }
     return { ok = true, text = "" }
   end
 
@@ -172,28 +199,49 @@ function M.refresh()
   storage.close(opened.db)
   local scope = cfg.statusline.scope
   local label = M.PERIOD_LABELS[scope] or M.PERIOD_LABELS.today
-  local text = label .. ": " .. M.format_clock(scope_seconds(summary, scope))
-  cache = { ok = true, text = text }
-  return { ok = true, text = text }
+  cache = { ok = true, label = label, seconds = scope_seconds(summary, scope) }
+  return { ok = true, text = M.component() }
+end
+
+--- Ask Neovim to redraw the statusline while a session is open so the live
+--- clock advances between user events.
+---@return boolean redrawn
+function M.tick()
+  if require("code_time_tracker.tracking").current() == nil then
+    return false
+  end
+  vim.cmd "redrawstatus"
+  return true
 end
 
 local function ensure_timer()
-  if timer ~= nil then
-    return
-  end
   local uv = vim.uv or vim.loop
-  local handle = uv.new_timer()
-  if not handle then
-    return
+  if timer == nil then
+    local handle = uv.new_timer()
+    if handle then
+      handle:start(
+        REFRESH_INTERVAL_MS,
+        REFRESH_INTERVAL_MS,
+        vim.schedule_wrap(function()
+          M.refresh()
+        end)
+      )
+      timer = handle
+    end
   end
-  handle:start(
-    REFRESH_INTERVAL_MS,
-    REFRESH_INTERVAL_MS,
-    vim.schedule_wrap(function()
-      M.refresh()
-    end)
-  )
-  timer = handle
+  if tick_timer == nil then
+    local handle = uv.new_timer()
+    if handle then
+      handle:start(
+        TICK_INTERVAL_MS,
+        TICK_INTERVAL_MS,
+        vim.schedule_wrap(function()
+          M.tick()
+        end)
+      )
+      tick_timer = handle
+    end
+  end
 end
 
 local function ensure_watch()
@@ -227,6 +275,14 @@ function M.stop()
   if timer ~= nil then
     local handle = timer
     timer = nil
+    if not handle:is_closing() then
+      handle:stop()
+      handle:close()
+    end
+  end
+  if tick_timer ~= nil then
+    local handle = tick_timer
+    tick_timer = nil
     if not handle:is_closing() then
       handle:stop()
       handle:close()
