@@ -45,6 +45,8 @@ describe("code_time_tracker.tracking", function()
       idle_check_interval_ms = 10,
       busy_timeout_ms = 20,
     }
+    -- The specs run inside `-c`, before Neovim enters its main loop.
+    vim.api.nvim_exec_autocmds("VimEnter", {})
   end)
 
   after_each(function()
@@ -557,5 +559,30 @@ describe("code_time_tracker.tracking", function()
     if not ok then
       error(err)
     end
+  end)
+
+  it("shouldIgnore a special buffer when it emits activity", function()
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, "panel://telescope")
+    vim.bo[buf].buftype = "nofile"
+    vim.bo[buf].filetype = "TelescopePrompt"
+    created_buffers[#created_buffers + 1] = buf
+    vim.api.nvim_set_current_buf(buf)
+
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+
+    assert.is_nil(tracking.current())
+  end)
+
+  it("shouldIgnore a read-only file buffer when it emits activity", function()
+    local buf = make_buffer(project_dir .. "/locked.lua", "lua")
+    vim.bo[buf].modifiable = false
+    vim.api.nvim_set_current_buf(buf)
+
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+
+    assert.is_nil(tracking.current())
   end)
 end)
