@@ -7,6 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.0] - Unreleased
+
+Live statusline clock, fuller editor activity detection and automatic period resets.
+
+### Added
+
+- Editor activity now includes text changes in insert mode (`TextChangedI`, `TextChangedP`),
+  insert-mode cursor movement (`CursorMovedI`), scrolling (`WinScrolled`), saving (`BufWritePost`)
+  and window switches (`WinEnter`), matching the JetBrains and VS Code activity triggers.
+- The statusline clock advances while a session is open: the open session's elapsed seconds are
+  clipped to the configured scope's period window and added to the cached database value, and the
+  statusline is redrawn once per second while a session is open.
+- The cached statusline figure reloads within one second when the configured period window rolls
+  over (day, ISO week, month or year), so `Today` resets without restarting Neovim.
+
 ## [0.7.0] - Unreleased
 
 Aligns the user interface with the JetBrains plugin and VS Code extension: the statusline uses the
