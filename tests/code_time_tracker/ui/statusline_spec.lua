@@ -631,4 +631,62 @@ describe("code_time_tracker.ui.statusline", function()
       error(err, 0)
     end
   end)
+
+  it("shouldRefreshTheBaseline when a session opens", function()
+    local original_date = os.date
+    os.date = function(fmt, time)
+      if fmt == "%Y-%m-%dT%H:%M:%S" and time == nil then
+        return "2026-12-21T12:00:00"
+      end
+      return original_date(fmt, time)
+    end
+    require("code_time_tracker.time.period_tracker").reset()
+    local calls = 0
+    local current_today = 3600
+    stats.summary = function()
+      calls = calls + 1
+      return {
+        today = current_today,
+        week = current_today,
+        month = current_today,
+        year = current_today,
+        total = current_today,
+      }
+    end
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    local original_cmd = vim.cmd
+    vim.cmd = function(arg, ...)
+      if arg == "redrawstatus" then
+        return
+      end
+      return original_cmd(arg, ...)
+    end
+    local ok, err = pcall(function()
+      -- Another client persisted its session just before this one opened; the
+      -- first tick of the new session folds it into the baseline.
+      current_today = 3660
+      tracking.current = function()
+        return { start_mono_ms = vim.uv.now(), start_time = "2026-12-21T12:00:00" }
+      end
+      local calls_before = calls
+      assert.is_true(statusline.tick())
+      assert.are.equal(calls_before + 1, calls)
+      assert.are.equal("Today: 01:01:00", statusline.component())
+
+      -- Once the baseline matches the open session, ticks stop polling the database.
+      current_today = 4260
+      assert.is_true(statusline.tick())
+      assert.are.equal(calls_before + 1, calls)
+      assert.are.equal("Today: 01:01:00", statusline.component())
+    end)
+    tracking.current = original_current
+    vim.cmd = original_cmd
+    os.date = original_date
+    if not ok then
+      error(err, 0)
+    end
+  end)
 end)
