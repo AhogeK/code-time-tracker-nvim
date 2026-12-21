@@ -31,6 +31,12 @@ periodic sync.
 - The statusline stops crediting time once the open session has been idle longer than
   `idle_threshold_ms` (the JetBrains widget stops counting there too).
 
+### Fixed
+
+- Re-running `setup()` with `tracking.enabled = false` now stops the tracking loop (activity
+  listeners, idle timer and the open session are torn down) instead of only flushing the open
+  session and letting the next activity open a new one.
+
 ## [0.8.0] - Unreleased
 
 Live statusline clock, fuller editor activity detection and automatic period resets.
