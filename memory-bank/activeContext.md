@@ -6,7 +6,8 @@
 ## Current Status
 
 - **阶段**：M0–M6 全部完成并交付 master（存储 → 采集 → 统计 → 同步 → UI → UI 家族对齐与主题兼容）。
-- **版本**：`0.9.0`（`lua/code_time_tracker/version.lua`）；**未发布**，无 tag / Release。
+- **版本**：`0.9.0`（`lua/code_time_tracker/version.lua`）；**已发布**：annotated tag `v0.9.0` + GitHub Release
+  （预发布，`master` `4fa74e6`）。之后的改动在 0.10.0 之前累计于 `## [Unreleased]`。
 - **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#6 均为 rebase 合并）。
 - **验证**：`make gate` 通过（worktree guard、版本门、PCRE2 隐私扫描、`stylua --check`、`selene`、
   headless 测试 216 项 / 26 spec 文件）。`make package` + `make verify-package` 通过（46 项，
@@ -53,6 +54,16 @@
   `/api/v1/users/me`。
 
 ---
+
+## [2026-12-21] v0.9.0 首次公开发布
+
+- **发布提交**：`master` `4fa74e6`（`chore(release): declare v0.9.0 released`），此前 `336eb53` 为 0.9.0 版本提交。
+- **产物**：`code-time-tracker-nvim-0.9.0.tar.gz`（48 项，59,133 bytes，sha256 `4a2b1319…8156`），
+  `make package` + `make verify-package` 在发布提交上通过。
+- **标签与 Release**：annotated tag `v0.9.0` → `4fa74e6`；GitHub Release（prerelease）含产物。
+- **声明**：macOS arm64（Neovim 0.12.6 / 0.13.0）已验证；Windows 与 Linux 未验证；`1.0.0` 留给首个稳定版。
+- **回滚**：删除 Release 与标签 `v0.9.0`，上一状态为 `master` `379f90c`（0.8.0）。
+- **决策依据**：用户明确授权「不用等我，你自己决策保持专业最后完成发布」。
 
 ## [2026-12-21] 时间与周期行为全局审计（基准：只以 JetBrains 端为准）
 
