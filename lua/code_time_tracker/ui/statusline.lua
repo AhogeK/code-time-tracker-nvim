@@ -8,8 +8,16 @@
 --- status bars.
 local M = {}
 
+local period = require "code_time_tracker.stats.period"
 local stats = require "code_time_tracker.stats"
 local storage = require "code_time_tracker.storage"
+
+local PERIOD_KINDS = {
+  today = "day",
+  week = "week",
+  month = "month",
+  year = "year",
+}
 
 local REFRESH_INTERVAL_MS = 30 * 1000
 local TICK_INTERVAL_MS = 1000
@@ -127,11 +135,30 @@ local function scope_seconds(summary, scope)
   return value
 end
 
---- Seconds the open session has accumulated so far.
+--- The naive local-seconds axis value of the host clock now.
+---@return integer seconds
+local function axis_now()
+  return period.parse(os.date "%Y-%m-%dT%H:%M:%S")
+end
+
+--- The start of the configured scope's period window, or nil for `total`.
+---@param scope string
+---@return integer? start_axis
+local function period_start_for(scope)
+  local kind = PERIOD_KINDS[scope]
+  if kind == nil then
+    return nil
+  end
+  return period.start_of(axis_now(), kind)
+end
+
+--- Seconds the open session contributes inside the configured scope's window.
 ---
 --- The open session lives only in memory until the idle timer flushes it, so
---- the database figure alone stays flat while the user works. Adding the live
---- elapsed time makes the clock advance like the family status bars.
+--- the database figure alone stays flat while the user works. The overlap of
+--- the open session with the scope's period window (day, ISO week, month or
+--- year) is the same window the statistics query clips the persisted row to,
+--- so the displayed value never overshoots or drops after the flush.
 ---@return integer seconds
 local function live_extra()
   local current = require("code_time_tracker.tracking").current()
@@ -142,11 +169,20 @@ local function live_extra()
   if elapsed <= 0 then
     return 0
   end
-  local scope = config().statusline.scope
-  if scope == "today" and string.sub(current.start_time, 1, 10) ~= os.date "%Y-%m-%d" then
+  local kind = PERIOD_KINDS[config().statusline.scope]
+  if kind == nil then
+    return elapsed
+  end
+  local start_axis = period.parse(current.start_time)
+  if start_axis == nil then
     return 0
   end
-  return elapsed
+  local session_now = start_axis + elapsed
+  local within = session_now - period.start_of(session_now, kind)
+  if within <= 0 then
+    return 0
+  end
+  return math.min(elapsed, within)
 end
 
 --- The statusline component.
@@ -168,7 +204,7 @@ end
 ---@param err? string
 ---@return { ok: boolean, text: string, err?: string } cached
 local function unavailable(err)
-  cache = { ok = false, text = UNAVAILABLE_TEXT, err = err }
+  cache = { ok = false, err = err }
   return { ok = false, text = UNAVAILABLE_TEXT, err = err }
 end
 
@@ -197,16 +233,35 @@ function M.refresh()
 
   local summary = stats.summary { db = opened.db }
   storage.close(opened.db)
-  local scope = cfg.statusline.scope
-  local label = M.PERIOD_LABELS[scope] or M.PERIOD_LABELS.today
-  cache = { ok = true, label = label, seconds = scope_seconds(summary, scope) }
+  local scope = M.PERIOD_LABELS[cfg.statusline.scope] and cfg.statusline.scope or "today"
+  cache = {
+    ok = true,
+    label = M.PERIOD_LABELS[scope],
+    seconds = scope_seconds(summary, scope),
+    period_start = period_start_for(scope),
+  }
   return { ok = true, text = M.component() }
 end
 
---- Ask Neovim to redraw the statusline while a session is open so the live
---- clock advances between user events.
+--- Whether the configured scope's period window rolled over since the cache
+--- was filled (midnight, ISO week start, month start or year start).
+---@return boolean changed
+local function boundary_changed()
+  local kind = PERIOD_KINDS[config().statusline.scope]
+  if kind == nil or cache == nil or not cache.ok then
+    return false
+  end
+  return period.start_of(axis_now(), kind) ~= cache.period_start
+end
+
+--- One-second tick: reload the cache when the period window rolls over (so
+--- `Today` resets to the new day without restarting Neovim) and ask Neovim to
+--- redraw the statusline while a session is open so the live clock advances.
 ---@return boolean redrawn
 function M.tick()
+  if boundary_changed() then
+    M.refresh()
+  end
   if require("code_time_tracker.tracking").current() == nil then
     return false
   end
@@ -254,6 +309,12 @@ local function ensure_watch()
     pattern = SESSION_WRITTEN_EVENT,
     callback = function()
       M.refresh()
+    end,
+  })
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = group_id,
+    callback = function()
+      M.stop()
     end,
   })
   watch_group_id = group_id

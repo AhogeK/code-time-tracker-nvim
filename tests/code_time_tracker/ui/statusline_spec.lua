@@ -180,7 +180,14 @@ describe("code_time_tracker.ui.statusline", function()
     assert.are.equal("Today: 01:00:00", statusline.component())
   end)
 
-  it("shouldAdd the live open session to the cached clock", function()
+  it("shouldAdd the live open session when the statusline renders with a session open", function()
+    local original_date = os.date
+    os.date = function(fmt, time)
+      if fmt == "%Y-%m-%dT%H:%M:%S" and time == nil then
+        return "2026-12-21T12:00:00"
+      end
+      return original_date(fmt, time)
+    end
     tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
     stats.summary = function()
       return { today = 3600, week = 3600, month = 3600, year = 3600, total = 3600 }
@@ -193,43 +200,128 @@ describe("code_time_tracker.ui.statusline", function()
     tracking.current = function()
       return {
         start_mono_ms = vim.uv.now() - 25 * 1000,
-        start_time = os.date "%Y-%m-%dT%H:%M:%S",
+        start_time = "2026-12-21T11:59:35",
       }
     end
     local ok, err = pcall(function()
       assert.are.equal("Today: 01:00:25", statusline.component())
     end)
     tracking.current = original_current
+    os.date = original_date
     if not ok then
       error(err, 0)
     end
   end)
 
-  it("shouldIgnore an open session started before today when the scope is today", function()
-    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
-    stats.summary = function()
-      return { today = 3600, week = 3600, month = 3600, year = 3600, total = 3600 }
-    end
-    statusline.refresh()
+  it(
+    "shouldClip the live seconds to the current day when the session started before midnight",
+    function()
+      local original_date = os.date
+      os.date = function(fmt, time)
+        if fmt == "%Y-%m-%dT%H:%M:%S" and time == nil then
+          return "2026-12-22T00:00:30"
+        end
+        return original_date(fmt, time)
+      end
+      tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+      stats.summary = function()
+        return { today = 0, week = 0, month = 0, year = 0, total = 0 }
+      end
+      statusline.refresh()
 
-    local tracking = require "code_time_tracker.tracking"
-    local original_current = tracking.current
-    tracking.current = function()
+      local tracking = require "code_time_tracker.tracking"
+      local original_current = tracking.current
+      tracking.current = function()
+        return {
+          start_mono_ms = vim.uv.now() - 90 * 1000,
+          start_time = "2026-12-21T23:59:00",
+        }
+      end
+      local ok, err = pcall(function()
+        assert.are.equal("Today: 00:00:30", statusline.component())
+      end)
+      tracking.current = original_current
+      os.date = original_date
+      if not ok then
+        error(err, 0)
+      end
+    end
+  )
+
+  it(
+    "shouldClip the live seconds to the current week when the session started on Sunday",
+    function()
+      local original_date = os.date
+      os.date = function(fmt, time)
+        if fmt == "%Y-%m-%dT%H:%M:%S" and time == nil then
+          return "2026-12-21T00:00:40"
+        end
+        return original_date(fmt, time)
+      end
+      tracker.setup { statusline = { enabled = true, scope = "week" }, database_path = path }
+      stats.summary = function()
+        return { today = 0, week = 0, month = 0, year = 0, total = 0 }
+      end
+      statusline.refresh()
+
+      local tracking = require "code_time_tracker.tracking"
+      local original_current = tracking.current
+      tracking.current = function()
+        return {
+          start_mono_ms = vim.uv.now() - 100 * 1000,
+          start_time = "2026-12-20T23:59:00",
+        }
+      end
+      local ok, err = pcall(function()
+        assert.are.equal("This Week: 00:00:40", statusline.component())
+      end)
+      tracking.current = original_current
+      os.date = original_date
+      if not ok then
+        error(err, 0)
+      end
+    end
+  )
+
+  it("shouldRefresh the cache when the period rolls over", function()
+    local original_date = os.date
+    local now_text = "2026-12-21T23:59:50"
+    os.date = function(fmt, time)
+      if fmt == "%Y-%m-%dT%H:%M:%S" and time == nil then
+        return now_text
+      end
+      return original_date(fmt, time)
+    end
+    local current_today = 3600
+    local summary_calls = 0
+    stats.summary = function()
+      summary_calls = summary_calls + 1
       return {
-        start_mono_ms = vim.uv.now() - 25 * 1000,
-        start_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 86400),
+        today = current_today,
+        week = current_today,
+        month = current_today,
+        year = current_today,
+        total = current_today,
       }
     end
-    local ok, err = pcall(function()
-      assert.are.equal("Today: 01:00:00", statusline.component())
-    end)
-    tracking.current = original_current
-    if not ok then
-      error(err, 0)
-    end
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    summary_calls = 0
+    statusline.refresh()
+    assert.are.equal("Today: 01:00:00", statusline.component())
+    assert.are.equal(1, summary_calls)
+
+    assert.is_false(statusline.tick())
+    assert.are.equal(1, summary_calls)
+
+    now_text = "2026-12-22T00:00:01"
+    current_today = 0
+    assert.is_false(statusline.tick())
+    assert.are.equal(2, summary_calls)
+    assert.are.equal("Today: 00:00:00", statusline.component())
+    os.date = original_date
   end)
 
-  it("shouldRequestARedraw only while a session is open", function()
+  it("shouldRequestARedraw when a session is open", function()
     local tracking = require "code_time_tracker.tracking"
     local original_current = tracking.current
     local original_cmd = vim.cmd
