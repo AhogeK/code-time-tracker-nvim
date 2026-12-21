@@ -2,6 +2,7 @@
 local M = {}
 
 local connection = require "code_time_tracker.storage.connection"
+local clock = require "code_time_tracker.clock"
 local stats = require "code_time_tracker.stats"
 local period = require "code_time_tracker.stats.period"
 local statusline = require "code_time_tracker.ui.statusline"
@@ -293,7 +294,7 @@ local function build_summary()
   local summary = stats.summary { db = db }
   local languages = stats.languages { db = db, start = 0 }
   local projects = stats.projects { db = db, start = 0 }
-  local now = period.parse(os.date "%Y-%m-%dT%H:%M:%S") or 0
+  local now = period.parse(clock.now_timestamp()) or 0
   local today_start = period.start_of(now, "day")
   local heatmap = stats.heatmap {
     db = db,

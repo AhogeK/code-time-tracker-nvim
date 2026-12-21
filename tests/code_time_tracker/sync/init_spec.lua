@@ -246,4 +246,39 @@ describe("code_time_tracker.sync", function()
     assert.is_true(ran)
     assert.is_true(#calls >= 3)
   end)
+
+  it("shouldSchedule the periodic timer when a server URL and key are configured", function()
+    assert.is_true(credentials.write(API_KEY).ok)
+    plugin.setup { server_url = SERVER_URL, sync_interval_minutes = 5 }
+
+    assert.is_true(sync.running())
+
+    plugin.setup { server_url = SERVER_URL, sync_interval_minutes = 0 }
+    assert.is_false(sync.running())
+  end)
+
+  it("shouldNotSchedule the periodic timer when sync is not configured", function()
+    credentials.clear()
+    plugin.setup { sync_interval_minutes = 5 }
+
+    assert.is_false(sync.running())
+  end)
+
+  it("shouldRefuseToSchedule when the interval is not positive", function()
+    assert.is_true(credentials.write(API_KEY).ok)
+    plugin.setup { server_url = SERVER_URL, sync_interval_minutes = -1 }
+
+    assert.is_false(plugin.schedule_sync())
+    assert.is_false(sync.running())
+  end)
+
+  it("shouldStop the periodic timer when VimLeavePre fires", function()
+    assert.is_true(credentials.write(API_KEY).ok)
+    plugin.setup { server_url = SERVER_URL, sync_interval_minutes = 5 }
+    assert.is_true(sync.running())
+
+    vim.api.nvim_exec_autocmds("VimLeavePre", { pattern = "*" })
+
+    assert.is_false(sync.running())
+  end)
 end)

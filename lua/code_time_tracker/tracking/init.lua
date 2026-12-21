@@ -2,10 +2,11 @@
 ---
 --- Editor activity opens and extends a session on the monotonic clock; an idle
 --- timer closes the session and writes one row to the shared database. The two
---- clocks are never mixed: `vim.uv.now()` drives the idle maths and the wall
+--- clocks are never mixed: `clock.now_ms()` drives the idle maths and the wall
 --- clock drives the stored timestamps.
 local M = {}
 
+local clock = require "code_time_tracker.clock"
 local events = require "code_time_tracker.tracking.events"
 local session = require "code_time_tracker.tracking.session"
 local storage = require "code_time_tracker.storage"
@@ -132,32 +133,69 @@ local function open_session(now_ms)
     platform = platform_name(),
     ide_name = "Neovim",
     ide_version = string.format("%d.%d.%d", version.major, version.minor, version.patch),
-    start_time = os.date "%Y-%m-%dT%H:%M:%S",
+    start_time = clock.now_timestamp(),
     now_ms = now_ms,
   }
+  state.session.bufnr = bufnr
+end
+
+local close_session
+
+--- Whether a buffer still belongs to the open session's (project, language).
+---@param session_state CttSessionState
+---@param bufnr integer
+---@return boolean
+local function same_scope(session_state, bufnr)
+  return session_state.language == vim.bo[bufnr].filetype
+    and session_state.project_name == project_name(bufnr)
 end
 
 --- Record one activity and open a session when this is the first one.
+---
+--- One row is one (project, language) pair: moving to a buffer of another
+--- filetype or project ends the open session and starts a new one, which is
+--- the JetBrains client's split rule.
 ---@param activity CttActivity
 local function handle_activity(activity)
   local _ = activity
   if not state.running then
     return
   end
-  local now_ms = vim.uv.now()
+  local now_ms = clock.now_ms()
+  local bufnr = vim.api.nvim_get_current_buf()
+  -- Only local, named buffers are tracked; a scratch buffer (for example the
+  -- one Neovim falls back to after deleting the current one) is not a file.
+  if vim.api.nvim_buf_get_name(bufnr) == "" then
+    return
+  end
+  if state.session ~= nil and not same_scope(state.session, bufnr) then
+    close_session(now_ms)
+    flush_pending()
+  end
   if state.session == nil then
     open_session(now_ms)
   end
   state.session = session.on_activity(state.session, now_ms)
+  state.session.bufnr = bufnr
 end
 
 --- Close the open session and queue its row for writing.
+---
+--- The idle path credits the idle tail (last activity + threshold); every
+--- other close (split, buffer wipe, explicit flush, exit) ends at the current
+--- time, like the JetBrains clients.
 ---@param now_ms integer
-local function close_session(now_ms)
+---@param credit_idle? boolean
+function close_session(now_ms, credit_idle)
   if state.session == nil then
     return
   end
-  local closed = session.close(state.session, now_ms, config().idle_threshold_ms)
+  local closed
+  if credit_idle then
+    closed = session.close(state.session, now_ms, config().idle_threshold_ms)
+  else
+    closed = session.close_now(state.session, now_ms)
+  end
   state.session = nil
   if closed.ok then
     state.pending[#state.pending + 1] = { row = closed.row }
@@ -169,9 +207,9 @@ local function tick()
   if not state.running then
     return
   end
-  local now_ms = vim.uv.now()
+  local now_ms = clock.now_ms()
   if state.session and session.is_idle(state.session, now_ms, config().idle_threshold_ms) then
-    close_session(now_ms)
+    close_session(now_ms, true)
   end
   flush_pending()
 end
@@ -221,11 +259,45 @@ function M.start(opts)
       M.stop()
     end,
   })
+  -- A page of the tracked project going away ends its session right there.
+  vim.api.nvim_create_autocmd({ "BufDelete", "BufWipeout" }, {
+    group = augroup_id,
+    callback = function(args)
+      if not state.running or state.session == nil then
+        return
+      end
+      local bufnr = args.buf
+      if bufnr == nil or not vim.api.nvim_buf_is_valid(bufnr) then
+        return
+      end
+      if state.session.bufnr == bufnr then
+        local now_ms = clock.now_ms()
+        close_session(now_ms)
+        flush_pending()
+      end
+    end,
+  })
 
   local timer = vim.uv.new_timer()
   state.timer = timer
   timer:start(cfg.idle_check_interval_ms, cfg.idle_check_interval_ms, vim.schedule_wrap(tick))
 
+  return { ok = true }
+end
+
+--- Flush the open session: close it at the current time and write every
+--- pending row. Used when `setup()` runs again (a settings change).
+---@return { ok: boolean, err?: string }
+function M.flush()
+  if not state.running then
+    return { ok = true }
+  end
+  local now_ms = clock.now_ms()
+  close_session(now_ms)
+  local err = flush_pending()
+  if err then
+    return { ok = false, err = err }
+  end
   return { ok = true }
 end
 
@@ -236,7 +308,7 @@ function M.stop()
     return { ok = true }
   end
 
-  local now_ms = vim.uv.now()
+  local now_ms = clock.now_ms()
   close_session(now_ms)
   local pending_err = flush_pending()
 

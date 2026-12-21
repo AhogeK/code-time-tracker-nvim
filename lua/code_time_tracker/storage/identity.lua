@@ -6,11 +6,12 @@
 local M = {}
 
 local connection = require "code_time_tracker.storage.connection"
+local clock = require "code_time_tracker.clock"
 local uuid = require "code_time_tracker.uuid"
 
 ---@return string
 local function now_local()
-  return os.date "%Y-%m-%dT%H:%M:%S"
+  return clock.now_timestamp()
 end
 
 --- Resolve the local user id, creating it only when the family database has none.
