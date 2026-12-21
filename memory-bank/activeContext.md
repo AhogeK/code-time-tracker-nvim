@@ -5,12 +5,12 @@
 
 ## Current Status
 
-- **阶段**：M0–M6 全部完成并交付 master（存储 → 采集 → 统计 → 同步 → UI → UI 家族对齐与主题兼容）。
-- **版本**：`0.9.0`（`lua/code_time_tracker/version.lua`）；**已发布**：annotated tag `v0.9.0` + GitHub Release
-  （预发布，`master` `4fa74e6`）。之后的改动在 0.10.0 之前累计于 `## [Unreleased]`。
-- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#6 均为 rebase 合并）。
+- **阶段**：M0–M9 全部完成并交付 master（存储 → 采集 → 统计 → 同步 → UI → UI 家族对齐与主题兼容 → 活动/实时时钟 → 时间与周期对齐 → 周期跟踪器与 #9 修复）。
+- **版本**：`develop` 为 `0.10.0`（`lua/code_time_tracker/version.lua`），已在 `master` `227aa3d`（PR #12，未发布，无 tag）；
+  上一发布为 `v0.9.0`（annotated tag + GitHub 预发布，`master` `4fa74e6`）。
+- **分支**：`develop` 为工作分支；`master` 只收非 AI 内容（PR #1–#12 均为 rebase 合并）。
 - **验证**：`make gate` 通过（worktree guard、版本门、PCRE2 隐私扫描、`stylua --check`、`selene`、
-  headless 测试 216 项 / 26 spec 文件）。`make package` + `make verify-package` 通过（46 项，
+  headless 测试 256 项 / 28 spec 文件）。`make package` + `make verify-package` 通过（48 项，
   产物确定性：`gzip -n -9`）。隐私扫描必须带 `--pcre2` 且扫描器报错即失败；
   测试在沙箱 HOME 下运行（`scripts/gate.sh`），避免用户 IDE 并发写共享库造成的假阳性。
 - **产品代码现状**：
@@ -54,6 +54,19 @@
   `/api/v1/users/me`。
 
 ---
+
+## [2026-12-21] 0.10.0：周期跟踪器（阶段 6.1）+ issue #9
+
+- **PR #12 → master `227aa3d`**（未发布，版本 0.10.0，MINOR）。
+- **新增** `lua/code_time_tracker/time/period_tracker.lua`：四个周期（today/week/month/year）的起点快照；
+  `is_period_changed` / `reset_period` / `ensure_initialized` / `fire_reset`；`User CodeTimeTrackerPeriodReset`（`data.period`）。
+  状态栏 1 秒 tick 检查全部四周期，跨边界即重置快照并发事件；配置 scope 跨边界时重载缓存；`refresh()` 不改快照；
+  `statusline.start()` 调 `ensure_initialized()` 防止 setup 到首个 tick 之间的边界被漏掉。
+- **issue #9**：`setup { tracking = { enabled = false } }` 现在调用 `stop_tracking()`（此前只 flush，后续活动仍开会话）；
+  真机探针：`before_disable_open=true`、`after_disable_new_activity_open=false`。
+- **评审**：逻辑 + 规范两轮；初轮发现 refresh 吞事件 / 只查配置 scope / 测试泄漏 augroup / 事件未入帮助 / 快照未初始化，全部修复后 APPROVE。
+- **验证**：`make gate` 在 develop 与 delivery 分支通过（256 例）；master `227aa3d` 上 gate 通过；issue #9 关闭。
+- **worktree 清理**：`.worktrees/{delivery-0.10.0,period-tracker,verify-pr8}` 与分支已删。
 
 ## [2026-12-21] v0.9.0 首次公开发布
 
