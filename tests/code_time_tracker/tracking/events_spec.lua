@@ -32,8 +32,33 @@ local activity_cases = {
 }
 
 describe("code_time_tracker.tracking.events", function()
+  before_each(function()
+    -- The specs run inside `-c`, before Neovim enters its main loop.
+    vim.api.nvim_exec_autocmds("VimEnter", {})
+  end)
+
   after_each(function()
     events.stop()
+  end)
+
+  it("shouldIgnore activity until VimEnter when the editor is still starting", function()
+    local saved = package.loaded["code_time_tracker.tracking.events"]
+    package.loaded["code_time_tracker.tracking.events"] = nil
+    local fresh = require "code_time_tracker.tracking.events"
+    package.loaded["code_time_tracker.tracking.events"] = saved
+
+    local received = {}
+    fresh.start(function(activity)
+      table.insert(received, activity)
+    end)
+
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.are.equal(0, #received)
+
+    vim.api.nvim_exec_autocmds("VimEnter", {})
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.are.equal(1, #received)
+    fresh.stop()
   end)
 
   for _, case in ipairs(activity_cases) do

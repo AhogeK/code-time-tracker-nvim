@@ -10,6 +10,22 @@ local M = {}
 
 local augroup_id = nil
 
+-- Neovim fires BufEnter/WinEnter for the file named on the command line before
+-- startup finishes; that is not user interaction. The JetBrains and VS Code
+-- clients also open no session until the first real action.
+local entered = vim.v.vim_did_enter == 1
+if not entered then
+  local startup_group = vim.api.nvim_create_augroup("CodeTimeTrackerStartup", { clear = true })
+  vim.api.nvim_create_autocmd("VimEnter", {
+    group = startup_group,
+    once = true,
+    callback = function()
+      entered = true
+      vim.api.nvim_del_augroup_by_id(startup_group)
+    end,
+  })
+end
+
 local activity_events = {
   { event = "CursorMoved", kind = "cursor" },
   { event = "CursorMovedI", kind = "cursor" },
@@ -37,6 +53,9 @@ function M.start(on_activity)
     vim.api.nvim_create_autocmd(spec.event, {
       group = group_id,
       callback = function()
+        if not entered then
+          return
+        end
         on_activity { at_ms = clock.now_ms(), kind = kind }
       end,
     })

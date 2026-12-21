@@ -150,6 +150,24 @@ local function same_scope(session_state, bufnr)
     and session_state.project_name == project_name(bufnr)
 end
 
+--- Whether a buffer is a local, editable file document.
+---
+--- Matches the clients' rule that only local writable files are tracked
+--- (JetBrains `vFile.isInLocalFileSystem && vFile.isWritable`, VS Code
+--- `scheme === 'file' && writable`): special buffers (terminal, help, prompt,
+--- quickfix, nofile) and read-only documents are not.
+---@param bufnr integer
+---@return boolean
+local function trackable_buffer(bufnr)
+  if vim.api.nvim_buf_get_name(bufnr) == "" then
+    return false
+  end
+  if vim.bo[bufnr].buftype ~= "" then
+    return false
+  end
+  return vim.bo[bufnr].modifiable
+end
+
 --- Record one activity and open a session when this is the first one.
 ---
 --- One row is one (project, language) pair: moving to a buffer of another
@@ -163,9 +181,11 @@ local function handle_activity(activity)
   end
   local now_ms = clock.now_ms()
   local bufnr = vim.api.nvim_get_current_buf()
-  -- Only local, named buffers are tracked; a scratch buffer (for example the
-  -- one Neovim falls back to after deleting the current one) is not a file.
-  if vim.api.nvim_buf_get_name(bufnr) == "" then
+  -- Only local, editable file buffers are tracked; a scratch buffer (for
+  -- example the one Neovim falls back to after deleting the current one), a
+  -- terminal, help or quickfix buffer, or a read-only document is not a file
+  -- to count.
+  if not trackable_buffer(bufnr) then
     return
   end
   if state.session ~= nil and not same_scope(state.session, bufnr) then
