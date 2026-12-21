@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.1] - Unreleased
+
+### Fixed
+
+- Opening a file (`nvim file`) no longer starts a session before the first interaction: activity
+  raised before `VimEnter` is ignored, matching the JetBrains and VS Code clients. Special
+  buffers (terminal, help, prompt, quickfix, nofile), unmodifiable documents and read-only files
+  (`nvim -R`, `:view`) no longer count as activity.
+
 ## [0.10.0] - Unreleased
 
 Period boundary tracker and a tracking-disable fix.
@@ -23,10 +32,6 @@ Period boundary tracker and a tracking-disable fix.
 - Re-running `setup()` with `tracking.enabled = false` now stops the tracking loop (activity
   listeners, idle timer and the open session are torn down) instead of only flushing the open
   session and letting the next activity open a new one.
-- Opening a file (`nvim file`) no longer starts a session before the first interaction: activity
-  raised before `VimEnter` is ignored, matching the JetBrains and VS Code clients. Special
-  buffers (terminal, help, prompt, quickfix, nofile) and read-only documents no longer count as
-  activity.
 
 ## [0.9.0] - Unreleased
 

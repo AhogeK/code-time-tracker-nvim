@@ -575,7 +575,18 @@ describe("code_time_tracker.tracking", function()
     assert.is_nil(tracking.current())
   end)
 
-  it("shouldIgnore a read-only file buffer when it emits activity", function()
+  it("shouldIgnore a readonly file buffer when it emits activity", function()
+    local buf = make_buffer(project_dir .. "/viewed.lua", "lua")
+    vim.bo[buf].readonly = true
+    vim.api.nvim_set_current_buf(buf)
+
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+
+    assert.is_nil(tracking.current())
+  end)
+
+  it("shouldIgnore an unmodifiable file buffer when it emits activity", function()
     local buf = make_buffer(project_dir .. "/locked.lua", "lua")
     vim.bo[buf].modifiable = false
     vim.api.nvim_set_current_buf(buf)

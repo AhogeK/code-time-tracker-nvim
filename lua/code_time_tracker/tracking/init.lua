@@ -155,17 +155,19 @@ end
 --- Matches the clients' rule that only local writable files are tracked
 --- (JetBrains `vFile.isInLocalFileSystem && vFile.isWritable`, VS Code
 --- `scheme === 'file' && writable`): special buffers (terminal, help, prompt,
---- quickfix, nofile) and read-only documents are not.
+--- quickfix, nofile), unmodifiable and read-only (`nvim -R`, `:view`) documents
+--- are not.
 ---@param bufnr integer
 ---@return boolean
 local function trackable_buffer(bufnr)
   if vim.api.nvim_buf_get_name(bufnr) == "" then
     return false
   end
-  if vim.bo[bufnr].buftype ~= "" then
+  local options = vim.bo[bufnr]
+  if options.buftype ~= "" then
     return false
   end
-  return vim.bo[bufnr].modifiable
+  return options.modifiable and not options.readonly
 end
 
 --- Record one activity and open a session when this is the first one.
