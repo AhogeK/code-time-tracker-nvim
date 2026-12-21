@@ -315,10 +315,26 @@ describe("code_time_tracker.ui.statusline", function()
 
     now_text = "2026-12-22T00:00:01"
     current_today = 0
-    assert.is_false(statusline.tick())
-    assert.are.equal(2, summary_calls)
-    assert.are.equal("Today: 00:00:00", statusline.component())
+    local original_cmd = vim.cmd
+    local redraws = 0
+    vim.cmd = function(arg, ...)
+      if arg == "redrawstatus" then
+        redraws = redraws + 1
+        return
+      end
+      return original_cmd(arg, ...)
+    end
+    local ok, err = pcall(function()
+      assert.is_true(statusline.tick())
+      assert.are.equal(2, summary_calls)
+      assert.are.equal(1, redraws)
+      assert.are.equal("Today: 00:00:00", statusline.component())
+    end)
+    vim.cmd = original_cmd
     os.date = original_date
+    if not ok then
+      error(err, 0)
+    end
   end)
 
   it("shouldRequestARedraw when a session is open", function()

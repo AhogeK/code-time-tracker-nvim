@@ -259,10 +259,11 @@ end
 --- redraw the statusline while a session is open so the live clock advances.
 ---@return boolean redrawn
 function M.tick()
-  if boundary_changed() then
+  local rolled_over = boundary_changed()
+  if rolled_over then
     M.refresh()
   end
-  if require("code_time_tracker.tracking").current() == nil then
+  if not rolled_over and require("code_time_tracker.tracking").current() == nil then
     return false
   end
   vim.cmd "redrawstatus"
