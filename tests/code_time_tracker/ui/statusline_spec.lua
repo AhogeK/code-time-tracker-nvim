@@ -822,6 +822,73 @@ describe("code_time_tracker.ui.statusline", function()
     end
   end)
 
+  it("shouldRetryAFailedBaselineReadAtThePollCadence while a session is open", function()
+    local clock = require "code_time_tracker.clock"
+    local original_open = storage.open
+    local original_date = os.date
+    local opens = 0
+    local fail_open = true
+    storage.open = function(...)
+      opens = opens + 1
+      if fail_open then
+        return { ok = false, err = "busy" }
+      end
+      return original_open(...)
+    end
+    local fake_ms = 1000000
+    clock.set {
+      now_ms = function()
+        return fake_ms
+      end,
+    }
+    os.date = function(fmt, time)
+      if fmt == "%Y-%m-%dT%H:%M:%S" and time == nil then
+        return "2026-12-21T12:00:00"
+      end
+      return original_date(fmt, time)
+    end
+    require("code_time_tracker.time.period_tracker").reset()
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    local session_mono = fake_ms
+    tracking.current = function()
+      return { start_mono_ms = session_mono, start_time = "2026-12-21T12:00:00" }
+    end
+    local original_cmd = vim.cmd
+    vim.cmd = function(arg, ...)
+      if arg == "redrawstatus" then
+        return
+      end
+      return original_cmd(arg, ...)
+    end
+    local ok, err = pcall(function()
+      -- The baseline read at session start fails.
+      assert.is_true(statusline.tick())
+      assert.is_true(statusline.component():find "unavailable" ~= nil)
+      local opens_after_failure = opens
+
+      -- Ticks inside the poll interval do not retry.
+      assert.is_true(statusline.tick())
+      assert.are.equal(opens_after_failure, opens)
+
+      -- After the poll interval the read is retried and recovers.
+      fake_ms = fake_ms + 30 * 1000
+      fail_open = false
+      assert.is_true(statusline.tick())
+      assert.are.equal(opens_after_failure + 1, opens)
+      assert.are.equal("Today: 00:00:30", statusline.component())
+    end)
+    tracking.current = original_current
+    vim.cmd = original_cmd
+    os.date = original_date
+    storage.open = original_open
+    clock.set(nil)
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
   it("shouldNotRetryTheBaselineReadEveryTick when the database is unavailable", function()
     local original_open = storage.open
     local original_date = os.date

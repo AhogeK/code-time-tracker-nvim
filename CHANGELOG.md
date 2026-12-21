@@ -18,8 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   when a session opens (a new `CodeTimeTrackerSessionStarted` User event, so rows another client
   persisted before it opened are folded in right away) and while no session is open: the fixed
   baseline plus live ticker rule of the JetBrains widget, whose database baseline stays fixed for
-  the whole open session. A failed read is not retried on every one-second tick, and the
-  `CodeTimeTrackerSessionWritten` handler and the sync command follow the same rule.
+  the whole open session. A failed read is retried at the 30-second poll cadence instead of
+  on every one-second tick, and the `CodeTimeTrackerSessionWritten` handler and the sync command
+  follow the same rule.
 
 ## [0.10.1] - Unreleased
 
