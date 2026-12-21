@@ -2,7 +2,7 @@
 
 ---@class CttActivity
 ---@field at_ms integer Monotonic milliseconds from vim.uv.now()
----@field kind string "cursor" | "text" | "insert_leave" | "buf_enter"
+---@field kind string "cursor" | "text" | "insert_leave" | "buf_enter" | "win_enter" | "scroll" | "save"
 
 local M = {}
 
@@ -10,9 +10,15 @@ local augroup_id = nil
 
 local activity_events = {
   { event = "CursorMoved", kind = "cursor" },
+  { event = "CursorMovedI", kind = "cursor" },
   { event = "TextChanged", kind = "text" },
+  { event = "TextChangedI", kind = "text" },
+  { event = "TextChangedP", kind = "text" },
   { event = "InsertLeave", kind = "insert_leave" },
   { event = "BufEnter", kind = "buf_enter" },
+  { event = "WinEnter", kind = "win_enter" },
+  { event = "WinScrolled", kind = "scroll" },
+  { event = "BufWritePost", kind = "save" },
 }
 
 --- Start listening for editor activity.

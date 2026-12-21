@@ -179,4 +179,89 @@ describe("code_time_tracker.ui.statusline", function()
     vim.api.nvim_exec_autocmds("User", { pattern = "CodeTimeTrackerSessionWritten" })
     assert.are.equal("Today: 01:00:00", statusline.component())
   end)
+
+  it("shouldAdd the live open session to the cached clock", function()
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    stats.summary = function()
+      return { today = 3600, week = 3600, month = 3600, year = 3600, total = 3600 }
+    end
+    statusline.refresh()
+    assert.are.equal("Today: 01:00:00", statusline.component())
+
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    tracking.current = function()
+      return {
+        start_mono_ms = vim.uv.now() - 25 * 1000,
+        start_time = os.date "%Y-%m-%dT%H:%M:%S",
+      }
+    end
+    local ok, err = pcall(function()
+      assert.are.equal("Today: 01:00:25", statusline.component())
+    end)
+    tracking.current = original_current
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
+  it("shouldIgnore an open session started before today when the scope is today", function()
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    stats.summary = function()
+      return { today = 3600, week = 3600, month = 3600, year = 3600, total = 3600 }
+    end
+    statusline.refresh()
+
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    tracking.current = function()
+      return {
+        start_mono_ms = vim.uv.now() - 25 * 1000,
+        start_time = os.date("%Y-%m-%dT%H:%M:%S", os.time() - 86400),
+      }
+    end
+    local ok, err = pcall(function()
+      assert.are.equal("Today: 01:00:00", statusline.component())
+    end)
+    tracking.current = original_current
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
+  it("shouldRequestARedraw only while a session is open", function()
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    local original_cmd = vim.cmd
+    local redraws = 0
+    vim.cmd = function(arg, ...)
+      if arg == "redrawstatus" then
+        redraws = redraws + 1
+        return
+      end
+      return original_cmd(arg, ...)
+    end
+
+    local ok, err = pcall(function()
+      tracking.current = function()
+        return nil
+      end
+      assert.is_false(statusline.tick())
+      assert.are.equal(0, redraws)
+
+      tracking.current = function()
+        return {
+          start_mono_ms = vim.uv.now(),
+          start_time = os.date "%Y-%m-%dT%H:%M:%S",
+        }
+      end
+      assert.is_true(statusline.tick())
+      assert.are.equal(1, redraws)
+    end)
+    tracking.current = original_current
+    vim.cmd = original_cmd
+    if not ok then
+      error(err, 0)
+    end
+  end)
 end)
