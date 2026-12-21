@@ -248,7 +248,7 @@ end
 ---@return boolean changed
 local function boundary_changed()
   local kind = PERIOD_KINDS[config().statusline.scope]
-  if kind == nil or cache == nil or not cache.ok then
+  if kind == nil or cache == nil or not cache.ok or cache.period_start == nil then
     return false
   end
   return period.start_of(axis_now(), kind) ~= cache.period_start
@@ -259,6 +259,9 @@ end
 --- redraw the statusline while a session is open so the live clock advances.
 ---@return boolean redrawn
 function M.tick()
+  if not statusline_enabled() then
+    return false
+  end
   local rolled_over = boundary_changed()
   if rolled_over then
     M.refresh()
