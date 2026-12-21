@@ -12,6 +12,7 @@ local clock = require "code_time_tracker.clock"
 local period = require "code_time_tracker.stats.period"
 local stats = require "code_time_tracker.stats"
 local storage = require "code_time_tracker.storage"
+local tracker = require "code_time_tracker.time.period_tracker"
 
 local PERIOD_KINDS = {
   today = "day",
@@ -257,6 +258,7 @@ function M.refresh()
     seconds = scope_seconds(summary, scope),
     period_start = period_start_for(scope),
   }
+  tracker.reset_period(scope)
   return { ok = true, text = M.component() }
 end
 
@@ -268,7 +270,7 @@ local function boundary_changed()
   if kind == nil or cache == nil or not cache.ok or cache.period_start == nil then
     return false
   end
-  return period.start_of(axis_now(), kind) ~= cache.period_start
+  return tracker.is_period_changed(config().statusline.scope)
 end
 
 --- One-second tick: reload the cache when the period window rolls over (so
@@ -281,6 +283,7 @@ function M.tick()
   end
   local rolled_over = boundary_changed()
   if rolled_over then
+    tracker.fire_reset(config().statusline.scope)
     M.refresh()
   end
   if not rolled_over and require("code_time_tracker.tracking").current() == nil then
