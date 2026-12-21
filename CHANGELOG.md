@@ -30,6 +30,10 @@ periodic sync.
   test hook (`clock.set`) and a test that fails if any other module reads the host clock directly.
 - The statusline stops crediting time once the open session has been idle longer than
   `idle_threshold_ms` (the JetBrains widget stops counting there too).
+- **Period boundary tracker** (`time/period_tracker.lua`), the JetBrains `PeriodManager`
+  equivalent: it snapshots the day, ISO week, month and year window starts and the statusline
+  checks it once per second; a rollover fires the `User` `CodeTimeTrackerPeriodReset` event
+  (`data.period`) before refreshing the cache.
 
 ### Fixed
 
