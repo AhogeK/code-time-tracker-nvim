@@ -7,7 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [0.9.0] - Unreleased
+## [0.9.0] - 2026-12-21
+
+First public pre-release: macOS arm64 is verified on Neovim 0.12.6 and 0.13.0; Windows and Linux
+are unverified.
 
 Session splits, the five persist points, idle-capped statusline time, an injectable clock and
 periodic sync.
