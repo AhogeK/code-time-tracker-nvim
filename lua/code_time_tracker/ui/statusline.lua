@@ -249,6 +249,24 @@ function M.refresh()
   return { ok = true, text = M.component() }
 end
 
+--- Periodic poll: reload the cached database figure only while no session is
+--- open.
+---
+--- An open session contributes its live elapsed seconds on top of the cached
+--- database value. Re-reading the database mid-session would also pull in rows
+--- another client persisted meanwhile (its idle tail overlaps the start of this
+--- session) and count that window twice. The JetBrains widget keeps the same
+--- rule: its database baseline stays fixed while a session is active and is
+--- re-read when the session stops.
+---@return boolean refreshed
+function M.poll()
+  if require("code_time_tracker.tracking").current() ~= nil then
+    return false
+  end
+  M.refresh()
+  return true
+end
+
 --- One-second tick: fire the reset event for every rolled-over period (the
 --- statusline reloads its cache when the configured scope rolled over, so
 --- `Today` resets without restarting Neovim) and ask Neovim to redraw while a
@@ -288,7 +306,7 @@ local function ensure_timer()
         REFRESH_INTERVAL_MS,
         REFRESH_INTERVAL_MS,
         vim.schedule_wrap(function()
-          M.refresh()
+          M.poll()
         end)
       )
       timer = handle

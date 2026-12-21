@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.2] - Unreleased
+
+### Fixed
+
+- The statusline no longer re-reads the database while a session is open. An open session adds
+  its live seconds on top of the cached database figure, so a poll in the middle of a session
+  double-counted rows another client persisted in the meantime (for example a JetBrains idle tail
+  overlapping the start of a Neovim session). The database is re-read when the session ends and
+  while no session is open, matching the JetBrains widget's fixed baseline plus live ticker.
+
 ## [0.10.1] - Unreleased
 
 ### Fixed

@@ -557,4 +557,78 @@ describe("code_time_tracker.ui.statusline", function()
       error(err, 0)
     end
   end)
+
+  it("shouldPoll the database when no session is open", function()
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    local calls = 0
+    local current_today = 3600
+    stats.summary = function()
+      calls = calls + 1
+      return {
+        today = current_today,
+        week = current_today,
+        month = current_today,
+        year = current_today,
+        total = current_today,
+      }
+    end
+    assert.is_true(statusline.poll())
+    assert.are.equal(1, calls)
+    current_today = 4200
+    assert.is_true(statusline.poll())
+    assert.are.equal(2, calls)
+    assert.are.equal("Today: 01:10:00", statusline.component())
+  end)
+
+  it("shouldFreezeTheDatabaseBase while a session is open and reload it after", function()
+    local original_date = os.date
+    os.date = function(fmt, time)
+      if fmt == "%Y-%m-%dT%H:%M:%S" and time == nil then
+        return "2026-12-21T12:00:00"
+      end
+      return original_date(fmt, time)
+    end
+    local stats_calls = 0
+    local current_today = 3600
+    stats.summary = function()
+      stats_calls = stats_calls + 1
+      return {
+        today = current_today,
+        week = current_today,
+        month = current_today,
+        year = current_today,
+        total = current_today,
+      }
+    end
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    assert.are.equal("Today: 01:00:00", statusline.component())
+
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    tracking.current = function()
+      return {
+        start_mono_ms = vim.uv.now() - 30 * 1000,
+        start_time = "2026-12-21T11:59:30",
+      }
+    end
+    local ok, err = pcall(function()
+      current_today = 4260
+      local calls_before = stats_calls
+      assert.is_false(statusline.poll())
+      assert.are.equal(calls_before, stats_calls)
+      assert.are.equal("Today: 01:00:30", statusline.component())
+
+      tracking.current = function()
+        return nil
+      end
+      assert.is_true(statusline.poll())
+      assert.are.equal(calls_before + 1, stats_calls)
+      assert.are.equal("Today: 01:11:00", statusline.component())
+    end)
+    tracking.current = original_current
+    os.date = original_date
+    if not ok then
+      error(err, 0)
+    end
+  end)
 end)
