@@ -24,6 +24,10 @@ M.config = vim.deepcopy(defaults)
 ---@param opts? table User options; see `lua/code_time_tracker/config.lua`.
 ---@return CodeTimeTrackerConfig config The effective configuration.
 function M.setup(opts)
+  -- A re-run of setup() is a settings change: flush the open session first so
+  -- no tracked time is attributed to the previous configuration.
+  tracking.flush()
+
   M.config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
 
   require("code_time_tracker.ui.commands").setup()
@@ -34,7 +38,24 @@ function M.setup(opts)
     M.start_tracking()
   end
 
+  M.schedule_sync()
+
   return M.config
+end
+
+--- Start or stop the periodic sync loop according to the current configuration.
+--- The family default is a fixed 5-minute delay between rounds; sync stays off
+--- unless both a server URL and a stored key are present.
+---@return boolean scheduled
+function M.schedule_sync()
+  local sync = require "code_time_tracker.sync"
+  local minutes = M.config.sync_interval_minutes
+  if type(minutes) ~= "number" or minutes <= 0 or not sync.enabled() then
+    sync.stop()
+    return false
+  end
+  sync.start(minutes * 60 * 1000)
+  return true
 end
 
 --- The statusline component string.

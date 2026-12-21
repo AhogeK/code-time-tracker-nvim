@@ -5,6 +5,7 @@
 local M = {}
 
 local connection = require "code_time_tracker.storage.connection"
+local clock = require "code_time_tracker.clock"
 
 local INSERT_SQL = [[
 INSERT OR IGNORE INTO coding_sessions(
@@ -27,7 +28,7 @@ local REQUIRED_FIELDS = {
 --- The current local time in the family's `ISO_LOCAL_DATE_TIME` form.
 ---@return string
 local function now_local()
-  return os.date "%Y-%m-%dT%H:%M:%S"
+  return clock.now_timestamp()
 end
 
 ---@class CttSessionRow
