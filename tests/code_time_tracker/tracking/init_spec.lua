@@ -95,6 +95,12 @@ describe("code_time_tracker.tracking", function()
   end)
 
   it("shouldExtend the session when insert-mode typing or scrolling fires", function()
+    tracker.setup {
+      database_path = path,
+      idle_threshold_ms = 5000,
+      idle_check_interval_ms = 1000,
+      busy_timeout_ms = 20,
+    }
     local buf = make_buffer(project_dir .. "/main.lua", "lua")
     vim.api.nvim_set_current_buf(buf)
     assert.is_true(tracking.start().ok)
