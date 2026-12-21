@@ -11,13 +11,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The statusline no longer re-reads the database while a session is open. An open session adds
-  its live seconds on top of the cached database figure, so a poll in the middle of a session
-  double-counted rows another client persisted in the meantime (for example a JetBrains idle tail
-  overlapping the start of a Neovim session). The database is re-read when the session ends,
-  when a session opens (within one second, so rows another client persisted before it opened are
-  folded in) and while no session is open, matching the JetBrains widget's fixed baseline plus
-  live ticker.
+- The statusline no longer polls the database periodically while a session is open. An open
+  session adds its live seconds on top of the cached database figure, so a poll in the middle of a
+  session double-counted rows another client persisted in the meantime (for example a JetBrains idle
+  tail overlapping the start of a Neovim session). The database is re-read when the session ends,
+  when a session opens (a new `CodeTimeTrackerSessionStarted` User event, so rows another client
+  persisted before it opened are folded in right away) and while no session is open: the fixed
+  baseline plus live ticker rule of the JetBrains widget, whose database baseline stays fixed for
+  the whole open session. A failed read is not retried on every one-second tick, and the
+  `CodeTimeTrackerSessionWritten` handler and the sync command follow the same rule.
 
 ## [0.10.1] - Unreleased
 
