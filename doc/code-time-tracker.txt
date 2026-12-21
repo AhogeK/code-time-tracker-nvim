@@ -151,8 +151,11 @@ The plugin never rewrites your `statusline` option. Add the component
 string yourself, for example:
 
 >vim
-    set statusline=%{v:lua.require('code_time_tracker').statusline()}\ %l:%c\ %f
+    set statusline=%f\ %=%{v:lua.require('code_time_tracker').statusline()}\ %l:%c
 <
+
+Keep the component to the right of `%=` (or after `%f`): when it sits at the far left, a
+long file name overflows a 60-column statusline and Neovim truncates the clock text.
 
 The component is plain text without escape sequences, so it composes with
 any statusline expression and any statusline plugin. It is evaluated on

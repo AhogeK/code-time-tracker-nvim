@@ -75,8 +75,11 @@ require("code_time_tracker").setup()
 The plugin never rewrites your `statusline` option. Add the component yourself:
 
 ```vim
-set statusline=%{v:lua.require('code_time_tracker').statusline()}\ %l:%c\ %f
+set statusline=%f\ %=%{v:lua.require('code_time_tracker').statusline()}\ %l:%c
 ```
+
+Put the component to the right of `%=` (or after `%f`): with the component at the far left,
+a long file name overflows a 60-column statusline and Neovim truncates the clock text.
 
 The component shows the tracked time for `statusline.scope` (`total`, `today`, `week`, `month` or
 `year`) in the family text format `<label>: HH:mm:ss`, where the label is `Total`, `Today`,
