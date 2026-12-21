@@ -334,6 +334,7 @@ end
 --- already running.
 function M.start()
   if statusline_enabled() then
+    tracker.ensure_initialized()
     ensure_timer()
     ensure_watch()
   end

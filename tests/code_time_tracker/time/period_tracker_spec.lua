@@ -82,6 +82,35 @@ describe("code_time_tracker.time.period_tracker", function()
     end
   end)
 
+  it("shouldKeep existing snapshots when ensure_initialized is called", function()
+    now = "2026-12-21T23:59:59"
+    tracker.reset()
+    now = "2026-12-22T00:00:00"
+
+    tracker.ensure_initialized()
+    assert.is_true(tracker.is_period_changed "today")
+  end)
+
+  it("shouldFill a missing snapshot when ensure_initialized is called", function()
+    local saved = package.loaded["code_time_tracker.time.period_tracker"]
+    package.loaded["code_time_tracker.time.period_tracker"] = nil
+    local fresh = require "code_time_tracker.time.period_tracker"
+    package.loaded["code_time_tracker.time.period_tracker"] = saved
+
+    clock.set {
+      now_timestamp = function()
+        return "2026-12-21T23:59:59"
+      end,
+    }
+    fresh.ensure_initialized()
+    clock.set {
+      now_timestamp = function()
+        return "2026-12-22T00:00:00"
+      end,
+    }
+    assert.is_true(fresh.is_period_changed "today")
+  end)
+
   it("shouldReset only the named period when reset_period is called", function()
     now = "2026-12-31T23:59:59"
     tracker.reset()
