@@ -337,6 +337,29 @@ describe("code_time_tracker.ui.statusline", function()
     end
   end)
 
+  it("shouldTickQuietly when the statusline is disabled", function()
+    tracker.setup { statusline = { enabled = false }, database_path = path }
+    local original_cmd = vim.cmd
+    local redraws = 0
+    vim.cmd = function(arg, ...)
+      if arg == "redrawstatus" then
+        redraws = redraws + 1
+        return
+      end
+      return original_cmd(arg, ...)
+    end
+    local ok, err = pcall(function()
+      for _ = 1, 3 do
+        assert.is_false(statusline.tick())
+      end
+      assert.are.equal(0, redraws)
+    end)
+    vim.cmd = original_cmd
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
   it("shouldRequestARedraw when a session is open", function()
     local tracking = require "code_time_tracker.tracking"
     local original_current = tracking.current
