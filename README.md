@@ -3,7 +3,7 @@
 Automatic coding-time tracking and private, local analytics for Neovim — part of the
 **Code Time Tracker** family, which shares one coding history across editors.
 
-**Status:** `v0.7.1` — under development. This version contains the shared-database storage layer,
+**Status:** `v0.8.0` — under development. This version contains the shared-database storage layer,
 the tracking layer that records sessions from editor activity, the local statistics layer that
 aggregates sessions into the summary, heatmap, streak, time-of-day, week-hour, language, project,
 hourly and weekday dimensions, the sync layer that pushes and pulls sessions with a self-hosted
@@ -82,8 +82,10 @@ The component shows the tracked time for `statusline.scope` (`total`, `today`, `
 `year`) in the family text format `<label>: HH:mm:ss`, where the label is `Total`, `Today`,
 `This Week`, `This Month` or `This Year` — for example `Today: 01:30:00`. It is plain text with no
 icon or escape sequences, evaluated on every redraw from a cached value refreshed every 30 seconds
-and whenever a session is written; the live seconds of the open session are added on top and the
-statusline is redrawn every second while a session is open, so the clock advances while you work.
+and whenever a session is written; the live seconds of the open session are added on top, clipped
+to the configured scope's period window (day, ISO week, month or year), and the statusline is
+redrawn every second while a session is open, so the clock advances while you work. When the period
+window rolls over the cache reloads within one second, so `Today` resets without restarting Neovim.
 The component never touches the database; when the shared database is unavailable it shows
 `Code Time Tracker: unavailable`.
 

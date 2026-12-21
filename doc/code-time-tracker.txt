@@ -57,6 +57,11 @@ start_tracking({opts})
     listen for editor activity. {opts} may carry a `buffer` number.
     Returns `{ ok = boolean, err = string? }`. Safe to call once.
 
+    Activity is any editor input: cursor movement (normal and insert mode),
+    typing in insert mode, text changes outside insert mode (substitute,
+    formatting, popup completion), leaving insert mode, saving, switching
+    buffers or windows, and scrolling (including the mouse wheel).
+
                                                    *code_time_tracker.stop_tracking()*
 stop_tracking()
 
@@ -153,13 +158,13 @@ The component is plain text without escape sequences, so it composes with
 any statusline expression and any statusline plugin. It is evaluated on
 every redraw and never touches the database: a cached value is refreshed on
 a 30-second timer and whenever a session is written. The live seconds of the
-open session are added on top, and the statusline is redrawn every second
-while a session is open so the clock advances during work like the family
-status bars.
-
-Activity is any editor input: cursor movement (normal and insert mode),
-typing in insert mode, leaving insert mode, saving, switching buffers or
-windows, and scrolling (including the mouse wheel).
+open session are added on top, clipped to the configured scope's period
+window (day, ISO week, month or year) so the displayed figure matches what
+the database will count; the statusline is redrawn every second while a
+session is open so the clock advances during work like the family status
+bars. When the period window rolls over (midnight, ISO week start, month or
+year start) the cache reloads within one second, so `Today` resets to the new
+day without restarting Neovim.
 
 The component shows the tracked time for `statusline.scope` ("total",
 "today", "week", "month" or "year") in the family text format
