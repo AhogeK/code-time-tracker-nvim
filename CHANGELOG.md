@@ -7,6 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.1] - Unreleased
+
+Live statusline clock and fuller editor activity detection.
+
+### Changed
+
+- Insert-mode typing (`TextChangedI`, `TextChangedP`), insert-mode cursor movement (`CursorMovedI`),
+  scrolling (`WinScrolled`), saving (`BufWritePost`) and window switches (`WinEnter`) now count as
+  activity, matching the JetBrains and VS Code triggers.
+
+### Fixed
+
+- The statusline now adds the open session's live elapsed seconds on top of the cached database
+  value and redraws every second while a session is open, so `Today: HH:mm:ss` advances while you
+  work instead of only after the idle timer flushes the session.
+
 ## [0.7.0] - Unreleased
 
 Aligns the user interface with the JetBrains plugin and VS Code extension: the statusline uses the

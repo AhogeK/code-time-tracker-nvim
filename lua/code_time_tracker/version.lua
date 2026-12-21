@@ -5,6 +5,6 @@
 ---@type string
 local M = {}
 
-M.version = "0.7.0"
+M.version = "0.7.1"
 
 return M
