@@ -39,6 +39,17 @@ function M.reset()
   end
 end
 
+--- Fill missing snapshots with the current window starts without touching the
+--- existing ones, so a boundary crossed before the first check is still seen.
+function M.ensure_initialized()
+  local now = axis_now()
+  for _, name in ipairs(PERIOD_NAMES) do
+    if starts[name] == nil then
+      starts[name] = period.start_of(now, PERIOD_KINDS[name])
+    end
+  end
+end
+
 --- Whether `name`'s window start differs from its snapshot. A missing
 --- snapshot is initialized (not reported as changed).
 ---@param name string
