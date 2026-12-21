@@ -64,24 +64,35 @@ describe("code_time_tracker.time.period_tracker", function()
 
   it("shouldBroadcast a reset event when fire_reset is called", function()
     local events = {}
+    local group = vim.api.nvim_create_augroup("CttSpecPeriodTrackerReset", { clear = true })
     vim.api.nvim_create_autocmd("User", {
+      group = group,
       pattern = tracker.PERIOD_RESET_EVENT,
       callback = function(args)
         events[#events + 1] = args.data and args.data.period or "?"
       end,
     })
-
-    tracker.fire_reset "today"
-    assert.are.same({ "today" }, events)
+    local ok, err = pcall(function()
+      tracker.fire_reset "today"
+      assert.are.same({ "today" }, events)
+    end)
+    pcall(vim.api.nvim_del_augroup_by_id, group)
+    if not ok then
+      error(err, 0)
+    end
   end)
 
   it("shouldReset only the named period when reset_period is called", function()
-    now = "2026-12-21T23:59:59"
+    now = "2026-12-31T23:59:59"
     tracker.reset()
-    now = "2026-12-22T00:00:00"
+    now = "2027-01-01T00:00:00"
     assert.is_true(tracker.is_period_changed "today")
+    assert.is_true(tracker.is_period_changed "month")
+    assert.is_true(tracker.is_period_changed "year")
 
-    tracker.reset_period "today"
-    assert.is_false(tracker.is_period_changed "today")
+    tracker.reset_period "year"
+    assert.is_false(tracker.is_period_changed "year")
+    assert.is_true(tracker.is_period_changed "today")
+    assert.is_true(tracker.is_period_changed "month")
   end)
 end)

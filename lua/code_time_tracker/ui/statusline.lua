@@ -143,17 +143,6 @@ local function axis_now()
   return period.parse(clock.now_timestamp())
 end
 
---- The start of the configured scope's period window, or nil for `total`.
----@param scope string
----@return integer? start_axis
-local function period_start_for(scope)
-  local kind = PERIOD_KINDS[scope]
-  if kind == nil then
-    return nil
-  end
-  return period.start_of(axis_now(), kind)
-end
-
 --- Seconds the open session contributes inside the configured scope's window.
 ---
 --- The open session lives only in memory until the idle timer flushes it, so
@@ -256,37 +245,34 @@ function M.refresh()
     ok = true,
     label = M.PERIOD_LABELS[scope],
     seconds = scope_seconds(summary, scope),
-    period_start = period_start_for(scope),
   }
-  tracker.reset_period(scope)
   return { ok = true, text = M.component() }
 end
 
---- Whether the configured scope's period window rolled over since the cache
---- was filled (midnight, ISO week start, month start or year start).
----@return boolean changed
-local function boundary_changed()
-  local kind = PERIOD_KINDS[config().statusline.scope]
-  if kind == nil or cache == nil or not cache.ok or cache.period_start == nil then
-    return false
-  end
-  return tracker.is_period_changed(config().statusline.scope)
-end
-
---- One-second tick: reload the cache when the period window rolls over (so
---- `Today` resets to the new day without restarting Neovim) and ask Neovim to
---- redraw the statusline while a session is open so the live clock advances.
+--- One-second tick: fire the reset event for every rolled-over period (the
+--- statusline reloads its cache when the configured scope rolled over, so
+--- `Today` resets without restarting Neovim) and ask Neovim to redraw while a
+--- session is open so the live clock advances.
 ---@return boolean redrawn
 function M.tick()
   if not statusline_enabled() then
     return false
   end
-  local rolled_over = boundary_changed()
-  if rolled_over then
-    tracker.fire_reset(config().statusline.scope)
+  local scope = config().statusline.scope
+  local scope_rolled_over = false
+  for _, name in ipairs(tracker.PERIODS) do
+    if tracker.is_period_changed(name) then
+      tracker.reset_period(name)
+      tracker.fire_reset(name)
+      if name == scope then
+        scope_rolled_over = true
+      end
+    end
+  end
+  if scope_rolled_over then
     M.refresh()
   end
-  if not rolled_over and require("code_time_tracker.tracking").current() == nil then
+  if not scope_rolled_over and require("code_time_tracker.tracking").current() == nil then
     return false
   end
   vim.cmd "redrawstatus"
