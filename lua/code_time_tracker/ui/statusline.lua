@@ -241,10 +241,12 @@ function M.refresh()
   local summary = stats.summary { db = opened.db }
   storage.close(opened.db)
   local scope = M.PERIOD_LABELS[cfg.statusline.scope] and cfg.statusline.scope or "today"
+  local current = require("code_time_tracker.tracking").current()
   cache = {
     ok = true,
     label = M.PERIOD_LABELS[scope],
     seconds = scope_seconds(summary, scope),
+    session_mono = current ~= nil and current.start_mono_ms or nil,
   }
   return { ok = true, text = M.component() }
 end
@@ -287,10 +289,13 @@ function M.tick()
       end
     end
   end
-  if scope_rolled_over then
+  local current = require("code_time_tracker.tracking").current()
+  local baseline_stale = current ~= nil
+    and (cache == nil or not cache.ok or cache.session_mono ~= current.start_mono_ms)
+  if scope_rolled_over or baseline_stale then
     M.refresh()
   end
-  if not scope_rolled_over and require("code_time_tracker.tracking").current() == nil then
+  if not scope_rolled_over and not baseline_stale and current == nil then
     return false
   end
   vim.cmd "redrawstatus"
