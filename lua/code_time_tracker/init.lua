@@ -36,6 +36,8 @@ function M.setup(opts)
 
   if M.config.tracking.enabled then
     M.start_tracking()
+  else
+    M.stop_tracking()
   end
 
   M.schedule_sync()

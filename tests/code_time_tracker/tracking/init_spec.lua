@@ -227,6 +227,20 @@ describe("code_time_tracker.tracking", function()
     assert.are.equal(1, #listed.rows)
   end)
 
+  it("shouldStopTracking when setup() disables tracking", function()
+    local buf = make_buffer(project_dir .. "/main.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_truthy(tracking.current())
+
+    tracker.setup { database_path = path, tracking = { enabled = false } }
+
+    assert.is_nil(tracking.current())
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_nil(tracking.current())
+  end)
+
   it("shouldExtend the session when insert-mode typing or scrolling fires", function()
     tracker.setup {
       database_path = path,

@@ -48,7 +48,8 @@ setup({opts})
 
 Tracking is opt-in: set `tracking.enabled = true` in {opts}, or call
 `start_tracking()` yourself. `setup()` also registers the commands and
-refreshes the statusline cache.
+refreshes the statusline cache. Re-running `setup()` with
+`tracking.enabled = false` stops a running tracker.
 
                                                   *code_time_tracker.start_tracking()*
 start_tracking({opts})
