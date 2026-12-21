@@ -64,8 +64,8 @@ start_tracking({opts})
     mode, saving, switching buffers or windows, and scrolling (including the
     mouse wheel). Opening a file on the command line starts no session until
     the first input, and only local, editable file buffers are tracked:
-    terminal, help, prompt, quickfix and nofile buffers and read-only
-    documents are ignored.
+    terminal, help, prompt, quickfix and nofile buffers, unmodifiable
+    documents and read-only files (`nvim -R`, `:view`) are ignored.
 
                                                    *code_time_tracker.stop_tracking()*
 stop_tracking()
