@@ -7,6 +7,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0] - Unreleased
+
+Session splits, the five persist points, idle-capped statusline time, an injectable clock and
+periodic sync.
+
+### Changed
+
+- **One row per (project, language).** Moving to a buffer of another filetype or another project
+  ends the open session at that moment and starts a new one, matching the JetBrains client's split
+  rule. Unnamed scratch buffers are no longer tracked.
+
+### Added
+
+- **Five persist points**, matching the JetBrains client: idle timeout, filetype/project switch,
+  buffer wipe (`BufDelete` / `BufWipeout`), a re-run of `setup()` (settings change) and process
+  exit (`VimLeavePre`). Only the idle close credits the idle tail (last activity + threshold);
+  every other close ends the session at the current time.
+- **Periodic sync**: `sync_interval_minutes` (default 5, fixed delay) starts the sync timer when a
+  server URL and a stored API key are configured, and stops it on exit or when disabled.
+- **`clock.lua`** is now the single time source (`now_ms`, `now_epoch`, `now_timestamp`), with a
+  test hook (`clock.set`) and a test that fails if any other module reads the host clock directly.
+- The statusline stops crediting time once the open session has been idle longer than
+  `idle_threshold_ms` (the JetBrains widget stops counting there too).
+
 ## [0.8.0] - Unreleased
 
 Live statusline clock, fuller editor activity detection and automatic period resets.
