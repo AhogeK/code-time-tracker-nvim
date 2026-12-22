@@ -7,6 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.11.0] - Unreleased
+
+### Added
+
+- `:CodeTimeTracker scope [today|week|month|year|total]` switches the statusline scope at
+  runtime without restarting Neovim or flushing the open session; without an argument it cycles
+  through the five scopes, and the subcommand completes the scope names. The statusline snapshot
+  now caches all five scope totals, so a switch during an open session reuses the fixed baseline
+  instead of re-reading the database. `statusline.scope` in `setup()` remains the persistent
+  option.
+- `<Plug>(CodeTimeTrackerCycleScope)` normal-mode mapping cycles the scope; map it to a single
+  key, for example `vim.keymap.set("n", "<leader>ts", "<Plug>(CodeTimeTrackerCycleScope)")`.
+
 ## [0.10.3] - Unreleased
 
 ### Fixed
