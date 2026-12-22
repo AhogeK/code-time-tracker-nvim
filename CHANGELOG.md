@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.3] - Unreleased
+
+### Fixed
+
+- Activity in an untracked buffer (terminal, help, prompt, quickfix, nofile, unmodifiable or
+  read-only) now closes any open session at that moment instead of leaving it to the idle timer.
+  Previously the statusline's live clock kept counting through the idle tail while keys in
+  `:terminal` or `:help` looked like they were being recorded.
+
 ## [0.10.2] - Unreleased
 
 ### Fixed
