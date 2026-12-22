@@ -135,15 +135,27 @@ function M.format_percent(part, total)
   return trim_trailing_zeros(fixed) .. "%"
 end
 
----@param summary table
----@param scope string
----@return integer seconds
-local function scope_seconds(summary, scope)
-  local value = summary[scope]
-  if type(value) ~= "number" then
-    return summary.today or 0
+--- The configured scope when it names a known period, otherwise "today".
+---@return string scope
+local function current_scope()
+  local configured = config().statusline
+  local scope = type(configured) == "table" and configured.scope or nil
+  if type(scope) == "string" and M.PERIOD_LABELS[scope] then
+    return scope
   end
-  return value
+  return "today"
+end
+
+--- Per-scope database totals cached with one read, so a runtime scope switch
+--- never has to read the database again (in particular not mid-session).
+---@param summary table
+---@return table<string, integer> by_scope
+local function summary_scopes(summary)
+  local by_scope = {}
+  for scope in pairs(M.PERIOD_LABELS) do
+    by_scope[scope] = normalize_seconds(summary[scope])
+  end
+  return by_scope
 end
 
 --- The naive local-seconds axis value of the host clock now.
@@ -179,7 +191,7 @@ local function live_extra()
   if elapsed <= 0 then
     return 0
   end
-  local kind = PERIOD_KINDS[config().statusline.scope]
+  local kind = PERIOD_KINDS[current_scope()]
   if kind == nil then
     return elapsed
   end
@@ -214,7 +226,9 @@ function M.component()
   if cache == nil or not cache.ok then
     return UNAVAILABLE_TEXT
   end
-  return cache.label .. ": " .. M.format_clock((cache.seconds or 0) + live_extra())
+  local scope = current_scope()
+  local seconds = cache.by_scope and cache.by_scope[scope] or 0
+  return M.PERIOD_LABELS[scope] .. ": " .. M.format_clock(seconds + live_extra())
 end
 
 ---@param err? string
@@ -230,7 +244,7 @@ function M.refresh()
   if not statusline_enabled() then
     baseline_session_mono = nil
     baseline_read_ms = nil
-    cache = { ok = true, label = "", seconds = 0 }
+    cache = { ok = true, by_scope = {} }
     return { ok = true, text = "" }
   end
 
@@ -254,12 +268,7 @@ function M.refresh()
 
   local summary = stats.summary { db = opened.db }
   storage.close(opened.db)
-  local scope = M.PERIOD_LABELS[cfg.statusline.scope] and cfg.statusline.scope or "today"
-  cache = {
-    ok = true,
-    label = M.PERIOD_LABELS[scope],
-    seconds = scope_seconds(summary, scope),
-  }
+  cache = { ok = true, by_scope = summary_scopes(summary) }
   return { ok = true, text = M.component() }
 end
 
@@ -290,7 +299,7 @@ function M.tick()
   if not statusline_enabled() then
     return false
   end
-  local scope = config().statusline.scope
+  local scope = current_scope()
   local scope_rolled_over = false
   for _, name in ipairs(tracker.PERIODS) do
     if tracker.is_period_changed(name) then

@@ -81,6 +81,19 @@ describe("code_time_tracker.ui.statusline", function()
     end
   end)
 
+  it("shouldReuseTheCachedScopes when the scope changes without a new refresh", function()
+    stats.summary = function()
+      return { today = 1800, week = 7200, month = 9000, year = 10000, total = 20000 }
+    end
+    tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
+    local refreshed = statusline.refresh()
+    assert.is_true(refreshed.ok, refreshed.err)
+    assert.are.equal("Today: 00:30:00", refreshed.text)
+
+    tracker.config.statusline.scope = "week"
+    assert.are.equal("This Week: 02:00:00", statusline.component())
+  end)
+
   it("shouldEmitPlainStatuslineText when composed into a statusline expression", function()
     tracker.setup { statusline = { enabled = true, scope = "today" }, database_path = path }
     statusline.refresh()
@@ -208,6 +221,40 @@ describe("code_time_tracker.ui.statusline", function()
     end)
     tracking.current = original_current
     os.date = original_date
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
+  it("shouldFallBackToToday when the configured scope is unknown", function()
+    local clock = require "code_time_tracker.clock"
+    clock.set {
+      now_timestamp = function()
+        return "2026-12-22T00:00:30"
+      end,
+    }
+    tracker.setup { statusline = { enabled = true, scope = "fortnight" }, database_path = path }
+    stats.summary = function()
+      return { today = 3600, week = 3600, month = 3600, year = 3600, total = 3600 }
+    end
+    statusline.refresh()
+    assert.are.equal("Today: 01:00:00", statusline.component())
+
+    local tracking = require "code_time_tracker.tracking"
+    local original_current = tracking.current
+    local now = vim.uv.now()
+    tracking.current = function()
+      return {
+        start_mono_ms = now - 90 * 1000,
+        start_time = "2026-12-21T23:59:00",
+      }
+    end
+    local ok, err = pcall(function()
+      -- The label fell back to Today, so the live seconds must be clipped to today (30s), not all 90s.
+      assert.are.equal("Today: 01:00:30", statusline.component())
+    end)
+    tracking.current = original_current
+    clock.set(nil)
     if not ok then
       error(err, 0)
     end
