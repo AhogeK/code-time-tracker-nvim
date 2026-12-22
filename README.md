@@ -3,7 +3,7 @@
 Automatic coding-time tracking and private, local analytics for Neovim — part of the
 **Code Time Tracker** family, which shares one coding history across editors.
 
-**Status:** `v0.10.3` — under development. The previous pre-release was macOS arm64 only; Windows
+**Status:** `v0.11.0` — under development. The previous pre-release was macOS arm64 only; Windows
 and Linux are unverified. This version contains the shared-database storage layer,
 the tracking layer that records sessions from editor activity, the local statistics layer that
 aggregates sessions into the summary, heatmap, streak, time-of-day, week-hour, language, project,
@@ -101,6 +101,12 @@ The component never touches the database; when the shared database is unavailabl
   Statistics`: Summary cards (Today, Daily Avg, This Week, This Month, This Year, Total), Yearly
   Coding Activity with a 14-day sparkline, Languages and Projects bars, and Sync state. Press `q`
   or `<C-w>` to close.
+- `:CodeTimeTracker scope [today|week|month|year|total]` — switch the statusline scope at
+  runtime without restarting or flushing the open session; without an argument it cycles
+  through the five scopes. While a session is open the switch reuses the cached per-scope
+  baseline (no mid-session database read). Map `<Plug>(CodeTimeTrackerCycleScope)` to one key
+  for a single-key switch, for example
+  `vim.keymap.set("n", "<leader>ts", "<Plug>(CodeTimeTrackerCycleScope)")`.
 - `:CodeTimeTracker sync` — run one sync round and report the result. Sync requires a
   `server_url` and a stored API key, and the sync layer reaches the server through the `curl`
   binary on `PATH`.
