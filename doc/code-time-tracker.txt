@@ -66,6 +66,9 @@ start_tracking({opts})
     the first input, and only local, editable file buffers are tracked:
     terminal, help, prompt, quickfix and nofile buffers, unmodifiable
     documents and read-only files (`nvim -R`, `:view`) are ignored.
+    Activity in an ignored buffer (including one made read-only) closes the
+    open session at that moment instead of extending it, so the live clock
+    stops there.
 
                                                    *code_time_tracker.stop_tracking()*
 stop_tracking()

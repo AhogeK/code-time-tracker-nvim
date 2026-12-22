@@ -586,6 +586,84 @@ describe("code_time_tracker.tracking", function()
     assert.is_nil(tracking.current())
   end)
 
+  it(
+    "shouldClose the open session at the switch time when activity moves to an untracked buffer",
+    function()
+      local clock = require "code_time_tracker.clock"
+      local now_ms = 5000000
+      clock.set {
+        now_ms = function()
+          return now_ms
+        end,
+        now_timestamp = function()
+          return "2026-12-21T10:00:00"
+        end,
+      }
+      tracker.setup {
+        database_path = path,
+        idle_threshold_ms = 10000,
+        idle_check_interval_ms = 1000,
+        busy_timeout_ms = 20,
+      }
+      local buf = make_buffer(project_dir .. "/main.lua", "lua")
+      vim.api.nvim_set_current_buf(buf)
+      assert.is_true(tracking.start().ok)
+      vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+      assert.is_not_nil(tracking.current())
+
+      local help = vim.api.nvim_create_buf(true, false)
+      vim.api.nvim_buf_set_name(help, "panel://help")
+      vim.bo[help].buftype = "help"
+      created_buffers[#created_buffers + 1] = help
+      now_ms = now_ms + 5 * 1000
+      vim.api.nvim_set_current_buf(help)
+      vim.api.nvim_exec_autocmds("CursorMoved", { pattern = "*" })
+
+      assert.is_nil(tracking.current())
+      local listed = storage.sessions.list(db)
+      assert.is_true(listed.ok, listed.err)
+      assert.are.equal(1, #listed.rows)
+      -- 5 seconds of activity out of a 10-second idle threshold: closing at the
+      -- last activity (10:00:00) or crediting the idle tail (10:00:10) would both
+      -- fail; the session ends where the tracked file was left.
+      assert.are.equal("2026-12-21T10:00:05", listed.rows[1].end_time)
+    end
+  )
+
+  it("shouldClose the open session when the current buffer turns read-only", function()
+    local clock = require "code_time_tracker.clock"
+    local now_ms = 5000000
+    clock.set {
+      now_ms = function()
+        return now_ms
+      end,
+      now_timestamp = function()
+        return "2026-12-21T10:00:00"
+      end,
+    }
+    tracker.setup {
+      database_path = path,
+      idle_threshold_ms = 10000,
+      idle_check_interval_ms = 1000,
+      busy_timeout_ms = 20,
+    }
+    local buf = make_buffer(project_dir .. "/viewed.lua", "lua")
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_not_nil(tracking.current())
+
+    vim.bo[buf].readonly = true
+    now_ms = now_ms + 5 * 1000
+    vim.api.nvim_exec_autocmds("CursorMoved", { pattern = "*" })
+
+    assert.is_nil(tracking.current())
+    local listed = storage.sessions.list(db)
+    assert.is_true(listed.ok, listed.err)
+    assert.are.equal(1, #listed.rows)
+    assert.are.equal("2026-12-21T10:00:05", listed.rows[1].end_time)
+  end)
+
   it("shouldIgnore an unmodifiable file buffer when it emits activity", function()
     local buf = make_buffer(project_dir .. "/locked.lua", "lua")
     vim.bo[buf].modifiable = false
