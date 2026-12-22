@@ -350,7 +350,142 @@ describe("code_time_tracker.ui.commands", function()
     assert.are.equal(2, vim.fn.exists ":CodeTimeTracker")
     local completions = vim.fn.getcompletion("CodeTimeTracker ", "cmdline")
     table.sort(completions)
-    assert.are.same({ "status", "sync" }, completions)
+    assert.are.same({ "scope", "status", "sync" }, completions)
+  end)
+
+  it("shouldCompleteScopeNames when completing the scope subcommand", function()
+    vim.cmd "runtime! plugin/code_time_tracker.lua"
+    local completions = vim.fn.getcompletion("CodeTimeTracker scope ", "cmdline")
+    assert.are.same({ "today", "week", "month", "year", "total" }, completions)
+    assert.are.same({ "scope" }, vim.fn.getcompletion("CodeTimeTracker scope", "cmdline"))
+    assert.are.same({ "week" }, vim.fn.getcompletion("CodeTimeTracker scope w", "cmdline"))
+    assert.are.same({}, vim.fn.getcompletion("CodeTimeTracker scope week ", "cmdline"))
+  end)
+
+  it("shouldSetTheScope when the scope subcommand names one", function()
+    tracker.setup { database_path = path, statusline = { scope = "today" } }
+    local output = capture_notify(function()
+      local result = commands.set_scope "week"
+      assert.is_true(result.ok)
+    end)
+    assert.are.equal("week", tracker.config.statusline.scope)
+    assert.truthy(output:find("This Week", 1, true))
+  end)
+
+  it("shouldCycleTheScope when the scope subcommand has no argument", function()
+    tracker.setup { database_path = path, statusline = { scope = "today" } }
+    assert.is_true(commands.set_scope().ok)
+    assert.are.equal("week", tracker.config.statusline.scope)
+
+    assert.is_true(commands.set_scope("total").ok)
+    assert.is_true(commands.set_scope().ok)
+    assert.are.equal("today", tracker.config.statusline.scope)
+  end)
+
+  it("shouldRejectAnUnknownScope without changing the current one", function()
+    tracker.setup { database_path = path, statusline = { scope = "month" } }
+    local output = capture_notify(function()
+      local result = commands.set_scope "fortnight"
+      assert.is_false(result.ok)
+    end)
+    assert.are.equal("month", tracker.config.statusline.scope)
+    assert.truthy(output:find("Unknown statusline scope", 1, true))
+  end)
+
+  it("shouldRefreshTheStatusline when the scope changes", function()
+    local statusline = require "code_time_tracker.ui.statusline"
+    local original_refresh = statusline.refresh
+    local calls = 0
+    statusline.refresh = function()
+      calls = calls + 1
+      return { ok = true, text = "" }
+    end
+    local ok, err = pcall(function()
+      commands.set_scope "year"
+      assert.truthy(calls >= 1)
+    end)
+    statusline.refresh = original_refresh
+    if not ok then
+      error(err)
+    end
+  end)
+
+  it("shouldKeepTheOpenSession when the scope changes", function()
+    local tracking = require "code_time_tracker.tracking"
+    vim.api.nvim_exec_autocmds("VimEnter", {})
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, fixture.directory() .. "/scope-switch.lua")
+    vim.bo[buf].filetype = "lua"
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_not_nil(tracking.current())
+
+    local ok, err = pcall(function()
+      commands.set_scope "week"
+      assert.is_not_nil(tracking.current())
+    end)
+    tracking.stop()
+    vim.api.nvim_buf_delete(buf, { force = true })
+    if not ok then
+      error(err)
+    end
+  end)
+
+  it("shouldKeepTheFixedBaseline when the scope changes while a session is open", function()
+    local tracking = require "code_time_tracker.tracking"
+    local statusline = require "code_time_tracker.ui.statusline"
+    vim.api.nvim_exec_autocmds("VimEnter", {})
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, fixture.directory() .. "/scope-baseline.lua")
+    vim.bo[buf].filetype = "lua"
+    vim.api.nvim_set_current_buf(buf)
+    assert.is_true(tracking.start().ok)
+    vim.api.nvim_exec_autocmds("TextChanged", { pattern = "*" })
+    assert.is_not_nil(tracking.current())
+
+    local original_refresh = statusline.refresh
+    local calls = 0
+    statusline.refresh = function()
+      calls = calls + 1
+      return { ok = true, text = "" }
+    end
+    local ok, err = pcall(function()
+      capture_notify(function()
+        commands.set_scope "week"
+      end)
+      assert.are.equal(0, calls)
+      assert.are.equal("week", tracker.config.statusline.scope)
+      assert.is_not_nil(tracking.current())
+    end)
+    statusline.refresh = original_refresh
+    tracking.stop()
+    vim.api.nvim_buf_delete(buf, { force = true })
+    if not ok then
+      error(err)
+    end
+  end)
+
+  it("shouldCycleTheScope through the Plug mapping", function()
+    vim.cmd "runtime! plugin/code_time_tracker.lua"
+    tracker.setup { database_path = path, statusline = { enabled = true, scope = "today" } }
+    local mapping = vim.fn.maparg(commands.CYCLE_SCOPE_MAPPING, "n")
+    assert.is_true(type(mapping) == "string" and mapping ~= "")
+
+    local ok, err = pcall(function()
+      capture_notify(function()
+        local keys = vim.api.nvim_replace_termcodes(commands.CYCLE_SCOPE_MAPPING, true, true, true)
+        vim.api.nvim_feedkeys(keys, "x", false)
+      end)
+      assert.are.equal("week", tracker.config.statusline.scope)
+
+      commands.setup()
+      assert.are.equal(mapping, vim.fn.maparg(commands.CYCLE_SCOPE_MAPPING, "n"))
+    end)
+    tracker.setup { database_path = path, statusline = { enabled = true, scope = "today" } }
+    if not ok then
+      error(err)
+    end
   end)
 
   it("shouldExposeSummaryBufferState when reopening after closing", function()
