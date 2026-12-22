@@ -194,6 +194,13 @@ local function handle_activity(activity)
   -- terminal, help or quickfix buffer, or a read-only document is not a file
   -- to count.
   if not trackable_buffer(bufnr) then
+    -- Leaving a tracked file for a non-code surface (help, terminal, quickfix,
+    -- a read-only view) ends its session at that moment instead of letting the
+    -- live clock keep counting through the idle tail.
+    if state.session ~= nil then
+      close_session(now_ms)
+      flush_pending()
+    end
     return
   end
   if state.session ~= nil and not same_scope(state.session, bufnr) then
