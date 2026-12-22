@@ -19,7 +19,16 @@ local SPARK_RAMP = { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" }
 
 --- Subcommands accepted by `:CodeTimeTracker`.
 ---@type string[]
-M.subcommands = { "sync", "status" }
+M.subcommands = { "scope", "status", "sync" }
+
+--- Statusline scopes in cycle order.
+---@type string[]
+M.scopes = { "today", "week", "month", "year", "total" }
+
+--- Plug mapping that cycles the statusline scope without touching the open
+--- session; map it to one key, for example
+--- `vim.keymap.set("n", "<leader>ts", "<Plug>(CodeTimeTrackerCycleScope)")`.
+M.CYCLE_SCOPE_MAPPING = "<Plug>(CodeTimeTrackerCycleScope)"
 
 local last_sync_error = nil
 
@@ -562,12 +571,72 @@ function M.status()
   return text
 end
 
+--- Set the statusline scope without restarting or flushing the open session.
+---
+--- Without a name the scope cycles today -> week -> month -> year -> total.
+--- The statusline cache is refreshed immediately, so the new label and figure
+--- show on the next redraw.
+---@param name? string One of "today", "week", "month", "year", "total"; nil cycles.
+---@return { ok: boolean, scope: string, err?: string }
+function M.set_scope(name)
+  local cfg = config()
+  local current = cfg.statusline.scope
+  local chosen = name
+  if chosen == nil or chosen == "" then
+    local next_index = 1
+    for i, value in ipairs(M.scopes) do
+      if value == current then
+        next_index = i + 1
+        break
+      end
+    end
+    if next_index > #M.scopes then
+      next_index = 1
+    end
+    chosen = M.scopes[next_index]
+  end
+
+  local valid = false
+  for _, value in ipairs(M.scopes) do
+    if value == chosen then
+      valid = true
+      break
+    end
+  end
+  if not valid then
+    local message = "Unknown statusline scope: "
+      .. tostring(chosen)
+      .. " (use "
+      .. table.concat(M.scopes, ", ")
+      .. ")"
+    vim.notify(message, vim.log.levels.ERROR)
+    return { ok = false, scope = current, err = message }
+  end
+
+  cfg.statusline.scope = chosen
+  if chosen ~= current then
+    -- The cached snapshot holds every scope, so a switch during an open
+    -- session only changes the label and reuses the fixed baseline; only an
+    -- idle switch re-reads the database right away.
+    if require("code_time_tracker.tracking").current() == nil then
+      statusline.refresh()
+    else
+      vim.cmd "redrawstatus"
+    end
+  end
+  local label = statusline.PERIOD_LABELS[chosen] or chosen
+  vim.notify("Statusline scope: " .. label .. " (" .. chosen .. ")", vim.log.levels.INFO)
+  return { ok = true, scope = chosen }
+end
+
 --- Register the `:CodeTimeTracker` user command. Idempotent.
 function M.setup()
   vim.api.nvim_create_user_command("CodeTimeTracker", function(opts)
     local sub = opts.fargs[1]
     if sub == nil or sub == "" then
       M.open_summary()
+    elseif sub == "scope" then
+      M.set_scope(opts.fargs[2])
     elseif sub == "sync" then
       M.run_sync()
     elseif sub == "status" then
@@ -577,16 +646,34 @@ function M.setup()
     end
   end, {
     nargs = "*",
-    desc = "Code Time Tracker summary, sync and status",
-    complete = function(arg_lead)
+    desc = "Code Time Tracker summary, scope, sync and status",
+    complete = function(arg_lead, cmd_line)
+      local line = cmd_line or ""
+      local parts = vim.split(line, "%s+", { trimempty = true })
+      local trailing_space = line:match "%s$" ~= nil
+      local candidates
+      if #parts <= 1 or (#parts == 2 and not trailing_space) then
+        candidates = M.subcommands
+      elseif
+        parts[2] == "scope"
+        and ((#parts == 2 and trailing_space) or (#parts == 3 and not trailing_space))
+      then
+        candidates = M.scopes
+      else
+        candidates = {}
+      end
       local matches = {}
-      for _, name in ipairs(M.subcommands) do
+      for _, name in ipairs(candidates) do
         if name:sub(1, #arg_lead) == arg_lead then
           matches[#matches + 1] = name
         end
       end
       return matches
     end,
+  })
+  vim.keymap.set("n", M.CYCLE_SCOPE_MAPPING, "<Cmd>CodeTimeTracker scope<CR>", {
+    silent = true,
+    desc = "Cycle the Code Time Tracker statusline scope",
   })
 end
 

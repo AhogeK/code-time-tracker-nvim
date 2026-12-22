@@ -148,6 +148,22 @@ The commands are registered when the plugin loads and by `setup()`.
     `buftype=nofile`, `bufhidden=wipe`, `swapfile=false`,
     `filetype=code-time-tracker-summary`. Press `q` or `<C-w>` to close it.
 
+:CodeTimeTracker scope [scope]
+    Switch the statusline scope without restarting Neovim or flushing the
+    open session. {scope} is one of "today", "week", "month", "year" or
+    "total"; without an argument the scope cycles today -> week -> month ->
+    year -> total. The subcommand completes the scope names and refreshes
+    the statusline at once. While a session is open the switch reuses the
+    cached per-scope baseline, so it never re-reads the database
+    mid-session. The choice lasts for the current Neovim session; set
+    `statusline.scope` in setup() to persist it.
+
+    To cycle the scope with one key, map the provided `<Plug>` mapping:
+
+>vim
+    vim.keymap.set("n", "<leader>ts", "<Plug>(CodeTimeTrackerCycleScope)")
+<
+
 :CodeTimeTracker sync
     Run one sync round and report the result. When sync is not configured
     it reports "Sync is disabled." and makes no request.
