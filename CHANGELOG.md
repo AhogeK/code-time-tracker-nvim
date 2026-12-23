@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.11.1] - Unreleased
+
+### Fixed
+
+- Window or terminal resizes no longer count as activity. Neovim fires `WinScrolled` for a resize
+  too (the viewport moves to keep the cursor visible), and the plugin treated that as a user
+  scroll, so an idle editor could open a minute-long session by itself after the machine woke and
+  the terminal reflowed. `WinScrolled` now only counts when the window size did not change.
+
 ## [0.11.0] - Unreleased
 
 ### Added
