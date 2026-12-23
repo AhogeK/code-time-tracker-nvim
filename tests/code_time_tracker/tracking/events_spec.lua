@@ -81,6 +81,32 @@ describe("code_time_tracker.tracking.events", function()
     end)
   end
 
+  it("should tell a resize apart from a real scroll when WinScrolled fires", function()
+    -- Resize: the window size changes; the viewport may also shift to keep the
+    -- cursor visible (topline != 0), so the size delta is the signal.
+    assert.is_true(events.is_resize_scroll {
+      ["1000"] = { topline = 0, topfill = 0, leftcol = 0, skipcol = 0, height = -28, width = -30 },
+      all = { topline = 0, topfill = 0, leftcol = 0, skipcol = 0, height = 28, width = 30 },
+    })
+    assert.is_true(events.is_resize_scroll {
+      ["1000"] = { topline = 28, topfill = 0, leftcol = 0, skipcol = 0, height = -28, width = -30 },
+    })
+    -- A horizontal resize changes only the width.
+    assert.is_true(events.is_resize_scroll {
+      ["1000"] = { topline = 0, topfill = 0, leftcol = 0, skipcol = 0, height = 0, width = -20 },
+    })
+
+    -- Real scroll: only the viewport moves, the size stays the same.
+    assert.is_false(events.is_resize_scroll {
+      ["1000"] = { topline = 19, topfill = 0, leftcol = 0, skipcol = 0, height = 0, width = 0 },
+      all = { topline = 19, topfill = 0, leftcol = 0, skipcol = 0, height = 0, width = 0 },
+    })
+    assert.is_false(events.is_resize_scroll {
+      ["1000"] = { topline = 0, topfill = 0, leftcol = 5, skipcol = 0, height = 0, width = 0 },
+    })
+    assert.is_false(events.is_resize_scroll {})
+  end)
+
   it("should not report activity and should stop the listener when VimLeavePre fires", function()
     local received = {}
     local group_id = events.start(function(activity)

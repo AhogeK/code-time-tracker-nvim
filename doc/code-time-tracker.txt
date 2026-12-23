@@ -62,9 +62,11 @@ start_tracking({opts})
     (normal and insert mode), typing in insert mode, text changes outside
     insert mode (substitute, formatting, popup completion), leaving insert
     mode, saving, switching buffers or windows, and scrolling (including the
-    mouse wheel). Opening a file on the command line starts no session until
-    the first input, and only local, editable file buffers are tracked:
-    terminal, help, prompt, quickfix and nofile buffers, unmodifiable
+    mouse wheel). Resizing the terminal (or any window) is not activity: the
+    `WinScrolled` event Neovim fires for a resize carries a window height or
+    width change and is ignored. Opening a file on the command line starts no
+    session until the first input, and only local, editable file buffers are
+    tracked: terminal, help, prompt, quickfix and nofile buffers, unmodifiable
     documents and read-only files (`nvim -R`, `:view`) are ignored.
     Activity in an ignored buffer (including one made read-only) closes the
     open session at that moment instead of extending it, so the live clock
