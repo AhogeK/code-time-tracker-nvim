@@ -10,6 +10,28 @@ local M = {}
 
 local augroup_id = nil
 
+--- Whether a `WinScrolled` event payload came from a window resize rather than
+--- from scrolling.
+---
+--- A terminal or window resize makes Neovim fire `WinScrolled` too: the viewport
+--- moves to keep the cursor visible while the window's height or width changes.
+--- A real scroll only moves `topline`/`leftcol` and never changes the size.
+---@param event table `vim.v.event` inside a `WinScrolled` autocmd
+---@return boolean
+function M.is_resize_scroll(event)
+  if type(event) ~= "table" then
+    return false
+  end
+  for key, change in pairs(event) do
+    if key ~= "all" and type(change) == "table" then
+      if (change.height or 0) ~= 0 or (change.width or 0) ~= 0 then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 -- Neovim fires BufEnter/WinEnter for the file named on the command line before
 -- startup finishes; that is not user interaction. The JetBrains and VS Code
 -- clients also open no session until the first real action.
@@ -54,6 +76,9 @@ function M.start(on_activity)
       group = group_id,
       callback = function()
         if not entered then
+          return
+        end
+        if kind == "scroll" and M.is_resize_scroll(vim.v.event) then
           return
         end
         on_activity { at_ms = clock.now_ms(), kind = kind }
