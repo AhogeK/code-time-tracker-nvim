@@ -215,3 +215,22 @@
   - `git archive | gzip -9` 把时间写进 gzip 头 → 产物不可复现，需 `gzip -n -9`；
   - `build/` 必须进 `.gitignore`；
   - 实现 agent 可能把文件同时写到主检出 → 合并前先检查主工作树 `git status`。
+
+## [2026-12-23] 修复：窗口/终端缩放被误记为滚动活动（0.11.1）
+
+- **现象**：用户报告「早上 6 点在睡觉，今天却已有 1 分钟」；库里唯一一条为 Neovim 0.13.0
+  06:54:23–06:55:23（正好 60 秒），markdown / `AGENTS.md`，来自昨天开着没关的 nvim（zellij）。
+- **根因**：06:54:22 系统 MaintenanceWake 后终端重排尺寸 → nvim 触发 `WinResized` 与
+  `WinScrolled`（视口为保持光标可见而移动，`height`/`width` 有 delta），而插件把 `WinScrolled`
+  一律当作用户滚动 → 开空会话 + 60 s 空闲尾段 = 整 1 分钟。
+- **修复**（PR #19 → develop `73b774e`/`c4f44bd`；PR #20 → master `30ee254`，版本 0.11.1）：
+  `events.lua` 新增 `is_resize_scroll(vim.v.event)`，`WinScrolled` 载荷里任一分窗的
+  `height`/`width` delta 非 0 即视为 resize 忽略；`topline`/`leftcol` 单独变化仍算真实滚动。
+- **踩过的坑**：
+  - 测试必须用 `PlenaryBustedDirectory { minimal_init = 'tests/minimal_init.lua' }`；直接跑
+    `PlenaryBustedFile` 的子进程会加载用户 `~/.config/nvim/init.lua`（runtimepath 指向主检出），
+    测到的是旧代码。
+  - 工作树里用 `edit` 改文件要带 worktree 路径，否则会落到主检出（本次先踩后移）。
+  - `vim.schedule` 清除「resize 刚发生」标志不可靠：Neovim 会在 `VimResized` 与 `WinResized`
+    之间处理已调度的回调 → 改用 `WinScrolled` 载荷的尺寸 delta 判定（确定性）。
+  - `vim.v.event` 只读，单测直接测 `is_resize_scroll(payload)`。
